@@ -403,3 +403,21 @@ input:focus, select:focus {
 
 .tab-view { display: none; }
 .tab-view.active { display: flex; flex-direction: column; gap: 12px; }
+
+
+/* Added utility classes matching Cosmic Terminal status/demo UI.
+   Note: index.html currently uses inline <style> and does not link style.css. */
+.pill.edge.local { border-color: rgba(255, 183, 3, 0.4); color: #ffb703; }
+.pill.edge.offline { border-color: rgba(255, 51, 102, 0.45); color: #ff3366; }
+.sim-pill {
+  display: inline-flex; align-items: center; font-size: 10px; font-weight: 700;
+  color: #ffb703; border: 1px solid #8a6100; background: rgba(255, 183, 3, 0.1);
+  border-radius: 999px; padding: 1px 6px; margin-left: 4px; white-space: nowrap;
+}
+.demo-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; margin: 12px 0 8px; border-radius: 9px;
+  border: 1px solid #8a6100; background: rgba(255, 183, 3, 0.08);
+  font-size: 12px; color: #ffb703;
+}
+.demo-bar[hidden] { display: none; }

@@ -50,7 +50,12 @@ MAX_ACTIVE_FLEET_USERS = "64"
 #   3. paste the two returned ids into [[kv_namespaces]] above
 #   4. wrangler deploy
 #
-# No secrets are set with `wrangler secret put` — this Worker is
+# Optional admin secret for manual cron trigger (POST /api/sentinel/run-now):
+#   wrangler secret put SENTINEL_ADMIN_TOKEN
+# If unset, /api/sentinel/run-now fails closed (HTTP 503). All user trading
+# keys remain strictly BYOK per-request headers — never stored in KV or secrets.
+#
+# No user secrets are set with `wrangler secret put` — this Worker is
 # intentionally credential-less. Every upstream call is authenticated
 # using headers the *browser* attaches to its request to this Worker,
 # which the Worker relays verbatim and then discards.

@@ -499,9 +499,20 @@ def inject_content(html, start_tag, end_tag, new_content):
         return before + start_tag + "\n" + new_content + "\n    " + end_tag + after
     return html
 
+def is_valid_discord_webhook(url):
+    from urllib.parse import urlparse
+    try:
+        u = urlparse((url or "").strip())
+        if u.scheme != "https":
+            return False
+        host = (u.hostname or "").lower()
+        return host in {"discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"} and "/api/" in u.path and "/webhooks/" in u.path
+    except Exception:
+        return False
+
 def send_discord(active_count, arb_count, cashout_candidates):
-    webhook_url = os.environ.get("DISCORD_WEBHOOK_URL")
-    if not webhook_url:
+    webhook_url = (os.environ.get("DISCORD_WEBHOOK_URL") or "").strip()
+    if not webhook_url or not is_valid_discord_webhook(webhook_url):
         return
 
     desc = f"Greetings Captain. Audited active slates: **{active_count} Live Tickets**, **{arb_count} Arbitrage Spreads**."
@@ -509,7 +520,7 @@ def send_discord(active_count, arb_count, cashout_candidates):
         desc += "\n\n🔥 **ACTION ALERT (PROFIT >= 80% TARGET HIT):**"
         for c in cashout_candidates:
             desc += f"\n• **{c['title']}** is at **+{int(c['profit_pct'])}% profit**!"
-            desc += f"\n  👉 [Open Polymarket App to Cash Out](https://polymarket.com/portfolio) | [Open Kalshi](https://kalshi.com/portfolio)"
+            desc += f"\n  👉 [Open Polymarket App to Cash Out](https://polymarket.us) | [Open Kalshi](https://kalshi.com/portfolio)"
 
     payload = {
         "username": "Gemini • Cosmic Navigator",
@@ -521,7 +532,7 @@ def send_discord(active_count, arb_count, cashout_candidates):
             "footer": {"text": "Cosmic Navigator Engine • Zero Static Fallbacks"}
         }]
     }
-    requests.post(webhook_url, json=payload)
+    requests.post(webhook_url, json=payload, timeout=10)
 
 def main():
     kalshi_holdings = get_kalshi_holdings()

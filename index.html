@@ -85,6 +85,28 @@ header.topbar{
 }
 .pill.edge{ border-color:rgba(0,242,254,0.35); color:var(--cyan); }
 .pill.edge .dot{ width:6px; height:6px; border-radius:50%; background:var(--cyan); box-shadow:0 0 8px var(--cyan); animation:pulse 1.8s ease-in-out infinite; }
+.pill.edge.local{ border-color:rgba(255,183,3,0.4); color:var(--amber); }
+.pill.edge.local .dot{ background:var(--amber); box-shadow:none; animation:none; }
+.pill.edge.offline{ border-color:rgba(255,51,102,0.45); color:var(--red); }
+.pill.edge.offline .dot{ background:var(--red); box-shadow:0 0 6px var(--red); animation:none; }
+.sim-pill{
+  display:inline-flex; align-items:center; font-size:10px; font-weight:700; letter-spacing:0.3px;
+  color:var(--amber); border:1px solid var(--amber-dim); background:rgba(255,183,3,0.1);
+  border-radius:999px; padding:1px 6px; margin-left:4px; white-space:nowrap;
+}
+.demo-bar{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  padding:9px 12px; margin:12px 0 8px; border-radius:9px;
+  border:1px solid var(--amber-dim); background:rgba(255,183,3,0.08);
+  font-size:12px; color:var(--amber);
+}
+.demo-bar[hidden]{ display:none; }
+.demo-toggle-btn{
+  padding:6px 12px; border-radius:999px; border:1px solid rgba(0,242,254,0.35);
+  background:rgba(0,242,254,0.08); color:var(--cyan); font-size:12px; font-weight:600;
+  cursor:pointer; white-space:nowrap;
+}
+.demo-toggle-btn:hover{ background:rgba(0,242,254,0.16); }
 @keyframes pulse{ 0%,100%{ opacity:1;} 50%{ opacity:0.35;} }
 .iconbtn{
   width:34px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--surface);
@@ -337,7 +359,7 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
   </div>
   <div class="spacer"></div>
   <a class="kofi" href="https://ko-fi.com/cosmictroll" target="_blank" rel="noopener">☕ Support</a>
-  <span class="pill edge" id="edgePill"><span class="dot"></span>Edge Active</span>
+  <span class="pill edge local" id="edgePill"><span class="dot"></span>Local Only</span>
   <button class="iconbtn" id="refreshBtn" title="Refresh all desks" aria-label="Refresh">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.36"/><path d="M21 3v6h-6"/></svg>
   </button>
@@ -376,6 +398,14 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
 
   <!-- ============================= DESK 1: HUB ============================= -->
   <section class="desk active" id="desk-hub">
+    <div class="demo-bar" id="demoBannerHub" hidden>
+      <span><strong>Preview Sample Slate</strong> — Read-only sample CPT scores &amp; 75/25 bankroll reserve sizing. No API keys or Worker required.</span>
+      <button class="btn ghost" style="flex:none;padding:4px 10px;" type="button" data-exit-demo="1">Exit Preview</button>
+    </div>
+    <div class="deskhead" style="margin-top:12px;">
+      <h2>Sample Walkthrough</h2>
+      <button class="demo-toggle-btn" id="demoToggleBtnHub" type="button" data-toggle-demo="1">Preview Sample Slate</button>
+    </div>
     <div class="deskhead"><h2>Top Sports Picks</h2><span class="count" id="hubSportsCount">—</span></div>
     <div class="carousel" id="hubSportsCarousel"></div>
 
@@ -408,6 +438,14 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
 
   <!-- ============================= DESK 4: FLEET ============================= -->
   <section class="desk" id="desk-fleet">
+    <div class="demo-bar" id="demoBannerFleet" hidden>
+      <span><strong>Preview Sample Slate</strong> — Showing read-only sample Fleet slip &amp; 75/25 reserve rule. Paste or ingest disabled while previewing.</span>
+      <button class="btn ghost" style="flex:none;padding:4px 10px;" type="button" data-exit-demo="1">Exit Preview</button>
+    </div>
+    <div class="deskhead" style="margin-top:12px;">
+      <h2>Fleet Demo</h2>
+      <button class="demo-toggle-btn" id="demoToggleBtnFleet" type="button" data-toggle-demo="1">Preview Sample Slate</button>
+    </div>
     <div class="deskhead"><h2>Fleet Slips</h2><span class="count" id="fleetCount">—</span></div>
     <div class="ingestbox">
       <div class="field" style="margin-bottom:8px;">
@@ -684,6 +722,37 @@ function attrPayload(obj){ return JSON.stringify(JSON.stringify(obj)).replace(/"
 
 function effectiveWorkerUrl(){ return (state.workerUrl && state.workerUrl.trim()) || DEFAULT_WORKER_URL; }
 
+async function probeWorkerHealth(){
+  const pill = document.getElementById("edgePill");
+  if(!pill) return;
+  const base = effectiveWorkerUrl();
+  if(!base){
+    pill.className = "pill edge local";
+    pill.innerHTML = '<span class="dot"></span>Local Only';
+    pill.title = "No Worker URL configured — running local-only feeds.";
+    return;
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4500);
+  try{
+    const resp = await fetch(base.replace(/\/+$/, "") + "/health", { signal: ctrl.signal });
+    const data = resp.ok ? await resp.json() : null;
+    if(data && data.ok){
+      pill.className = "pill edge";
+      pill.innerHTML = '<span class="dot"></span>Edge Active';
+      pill.title = "Connected to " + base;
+      return;
+    }
+    throw new Error("invalid health response");
+  }catch(_){
+    pill.className = "pill edge offline";
+    pill.innerHTML = '<span class="dot"></span>Worker Offline';
+    pill.title = "Could not reach " + base.replace(/\/+$/, "") + "/health";
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
 async function api(path, opts={}){
   const base = effectiveWorkerUrl();
   if(!base){ throw new Error("No Worker configured — set your own in the Vault, or ask the app owner to ship a shared default."); }
@@ -714,9 +783,9 @@ const CRYPTO_PERPS = [
   { sym:"BCH",  name:"Bitcoin Cash",  cg:"bitcoin-cash" },
   { sym:"DOT",  name:"Polkadot",      cg:"polkadot" },
   { sym:"UNI",  name:"Uniswap",       cg:"uniswap" },
-  { sym:"POL",  name:"Polygon",       cg:"matic-network" },
+  { sym:"POL",  name:"Polygon",       cg:"polygon-ecosystem-token" },
 ];
-const MARGIN_APR = 3.25;
+const MARGIN_APR = null; // Fed live by Worker when available
 
 const COMMODITIES = [
   { sym:"XAUUSD", name:"Gold",            unit:"oz",    glyph:"🥇" },
@@ -986,7 +1055,8 @@ async function loadPolymarket(){
     renderPoly();
     renderHub();
   }catch(e){
-    grid.innerHTML = emptyCardHtml("⚠️", "Couldn't load Polymarket events: " + e.message + ". Set your Worker URL in the Vault desk if you haven't yet.");
+    const cleanMsg = String(e.message || e).replace(/\.+$/, "");
+    grid.innerHTML = emptyCardHtml("⚠️", "Couldn't load Polymarket events: " + cleanMsg + ". Set your Worker URL in the Vault desk if you haven't yet.");
   }
 }
 function renderPoly(){
@@ -1060,12 +1130,13 @@ function renderCryptoCardHtml(c){
   const price = d.price!=null ? "$"+Number(d.price).toLocaleString(undefined,{maximumFractionDigits: d.price<10?4:2}) : "—";
   const chg = d.chg24h;
   const chgClass = chg>=0 ? "up" : "down";
-  const basisBp = d.price!=null ? (((d.price*1.0002) - d.price)/d.price*10000).toFixed(1) : "—"; // illustrative basis vs. spot
+  const basisLabel = d.basisBp!=null ? Number(d.basisBp).toFixed(1)+"bp" : "Pending feed";
+  const aprLabel = d.marginApr!=null ? Number(d.marginApr).toFixed(2)+"%" : (MARGIN_APR!=null ? MARGIN_APR+"%" : "Pending feed");
   return '<div class="card">'
     + '<div class="crow"><div class="ctitle"><span class="glyph mono">'+c.sym+'</span><span class="name">'+c.name+'</span></div><span class="tag">PERP</span></div>'
     + sparklineSvg(d.series, chg>=0 ? "var(--green)" : "var(--red)")
     + '<div class="crow"><span class="cbig mono">'+price+'</span><span class="mono '+chgClass+'">'+fmtPct(chg)+'</span></div>'
-    + '<div class="cmeta"><span>Basis <b class="mono">'+basisBp+'bp</b></span><span>Margin APR <b class="mono">'+MARGIN_APR+'%</b></span></div>'
+    + '<div class="cmeta"><span>Basis <b class="mono faint">'+basisLabel+'</b></span><span>Margin APR <b class="mono faint">'+aprLabel+'</b></span></div>'
     + '<div class="cbtnrow">'
     +   '<button class="btn long" onclick="openExecModal(\'perp\', '+attrPayload({sym:c.sym, title:c.name+" Perp", side:"LONG", price:d.price||0})+')">Long</button>'
     +   '<button class="btn short" onclick="openExecModal(\'perp\', '+attrPayload({sym:c.sym, title:c.name+" Perp", side:"SHORT", price:d.price||0})+')">Short</button>'
@@ -1080,7 +1151,7 @@ function renderCommodityCardHtml(c){
   const last = series[series.length-1];
   const chg = ((last-series[0])/series[0])*100;
   return '<div class="card">'
-    + '<div class="crow"><div class="ctitle"><span class="glyph">'+c.glyph+'</span><span class="name">'+c.name+'</span></div><span class="tag">'+c.unit+'</span></div>'
+    + '<div class="crow"><div class="ctitle"><span class="glyph">'+c.glyph+'</span><span class="name">'+c.name+'</span></div><span><span class="tag">'+c.unit+'</span><span class="sim-pill">Simulated</span></span></div>'
     + sparklineSvg(series)
     + '<div class="crow"><span class="cbig mono">$'+last.toFixed(2)+'</span><span class="mono '+(chg>=0?"up":"down")+'">'+fmtPct(chg)+'</span></div>'
     + '<div class="cbtnrow">'
@@ -1102,6 +1173,7 @@ function renderKalshiDesk(){
    DESK 4 — FLEET
    ========================================================================= */
 async function ingestSlip(){
+  if(DEMO_MODE){ toast("Read-only Sample Slate — exit preview to ingest slips."); return; }
   const raw = document.getElementById("ingestText").value.trim();
   const url = document.getElementById("ingestUrl").value.trim();
   if(!raw && !url){ toast("Paste slip text or a link first."); return; }
@@ -1132,6 +1204,7 @@ async function loadFleet(){
   }catch(e){ /* silent — no worker configured yet, or empty */ }
 }
 async function settleSlip(ticketId){
+  if(DEMO_MODE){ toast("Read-only Sample Slate — exit preview to clear real slips."); return; }
   try{
     await api("/api/fleet/settle", { method:"POST", headers:{ "Content-Type":"application/json", "X-COSMIC-USER": state.userId }, body: JSON.stringify({ticketId}) });
     toast("Slip cleared.");
@@ -1152,9 +1225,74 @@ function renderFleetCardHtml(t){
     + '<div class="cbtnrow"><button class="btn ghost" onclick="settleSlip(\''+t.id+'\')">Clear Slip</button></div>'
     + '</div>';
 }
+
+/* =========================================================================
+   PREVIEW SAMPLE SLATE — NON-DESTRUCTIVE READ-ONLY DEMO MODE
+   Never writes to localStorage or sends API calls. Shows realistic sample
+   CPT scores and dynamic 75/25 bankroll reserve sizing for visitors.
+   ========================================================================= */
+let DEMO_MODE = false;
+const SAMPLE_BANKROLL = 1000;
+const SAMPLE_RESERVE_25 = Math.round(SAMPLE_BANKROLL * 0.25);
+const SAMPLE_DEPLOY_75 = SAMPLE_BANKROLL - SAMPLE_RESERVE_25;
+
+const SAMPLE_SLATE = [
+  { id:"demo-1", venue:"Kalshi", title:"KXBTC15M > $96,400", cpt:84, edge:"+4.2%", note:"High book depth · inside 5c–95c band" },
+  { id:"demo-2", venue:"polymarket.us", title:"Fed Hold Next Meeting", cpt:78, edge:"+3.1%", note:"CFTC-regulated contract · tight spread" },
+  { id:"demo-3", venue:"Kalshi", title:"KXGOLD15M > $2,665", cpt:71, edge:"+1.8%", note:"Macro barbell sleeve · monitor slippage" }
+];
+
+const SAMPLE_FLEET = [
+  { id:"demo_slip_1", book:"draftkings", status:"active", odds:420, stake:25, payout:130, zeroPath:false,
+    legs:["KC Chiefs -3.5 (Live)", "Game Total Over 47.5 (Live)", "P. Mahomes 2+ Pass TDs (Live)"],
+    cptNote:"CPT 76/100 · correlated NFL script · 0 eliminated" }
+];
+
+function renderSampleHubCards(){
+  const el = document.getElementById("hubSportsCarousel");
+  const cnt = document.getElementById("hubSportsCount");
+  if(!el) return;
+  if(cnt) cnt.textContent = SAMPLE_SLATE.length + " sample markets";
+  el.innerHTML = SAMPLE_SLATE.map(s =>
+    '<div class="card hot">'
+    + '<div class="crow"><span class="tag">'+s.venue+'</span><span class="sim-pill">Sample</span></div>'
+    + '<div class="cbig" style="font-size:15.5px;">'+s.title+'</div>'
+    + '<div class="cmeta"><span>CPT <b class="mono up">'+s.cpt+'/100</b></span><span>Edge <b class="mono">'+s.edge+'</b></span></div>'
+    + '<div class="dim" style="font-size:11.5px;">'+s.note+'</div>'
+    + '<div class="dim mono" style="font-size:11px;">75/25: $'+SAMPLE_DEPLOY_75+' deploy / $'+SAMPLE_RESERVE_25+' shield</div>'
+    + '</div>'
+  ).join("");
+}
+
+function applyDemoMode(on){
+  DEMO_MODE = !!on;
+  ["demoBannerHub", "demoBannerFleet"].forEach(id => {
+    const b = document.getElementById(id);
+    if(b) b.hidden = !DEMO_MODE;
+  });
+  document.querySelectorAll("[data-toggle-demo]").forEach(btn => {
+    btn.textContent = DEMO_MODE ? "Exit Sample Slate" : "Preview Sample Slate";
+  });
+  if(DEMO_MODE){
+    renderSampleHubCards();
+    renderFleet();
+    toast("Sample slate active — read-only ($750 deployable / $250 shielded).");
+  } else {
+    renderHub();
+    renderFleet();
+    toast("Exited Sample Slate preview.");
+  }
+}
+
+document.addEventListener("click", (e)=>{
+  if(e.target.closest("[data-toggle-demo]")){ applyDemoMode(!DEMO_MODE); }
+  else if(e.target.closest("[data-exit-demo]")){ applyDemoMode(false); }
+});
+
 function renderFleet(){
   const grid = document.getElementById("fleetGrid");
-  const tickets = state.fleetTickets.filter(t=> matchesSearch((t.legs||[]).join(" ")+" "+(t.book||"")));
+  const source = DEMO_MODE ? SAMPLE_FLEET : state.fleetTickets;
+  const tickets = source.filter(t=> matchesSearch((t.legs||[]).join(" ")+" "+(t.book||"")));
   document.getElementById("fleetCount").textContent = tickets.length + " slips";
   grid.innerHTML = tickets.length ? tickets.map(renderFleetCardHtml).join("") : '<div class="emptystate"><div class="big">🏈</div>No slips yet — paste one above, or share a bet slip into this app from your phone\'s share sheet.</div>';
 }
@@ -1194,6 +1332,18 @@ function renderVaultFromState(){
     statusEl.textContent = "No Worker configured yet — paste a deployed Worker URL below to enable live data.";
     statusEl.style.color = "var(--amber)";
   }
+  const resetBtn = document.getElementById("resetWorkerBtn");
+  if(resetBtn){
+    if(DEFAULT_WORKER_URL){
+      resetBtn.textContent = "Use Shared Default";
+      resetBtn.disabled = false;
+      resetBtn.title = "Switch back to the bundled default Worker URL.";
+    } else {
+      resetBtn.textContent = "Clear Custom URL";
+      resetBtn.disabled = !state.workerUrl;
+      resetBtn.title = "No shared default Worker is bundled in this build.";
+    }
+  }
   document.getElementById("kalshiKeyId").value = state.vault.kalshiKeyId || "";
   document.getElementById("kalshiPem").value = state.vault.kalshiPem || "";
   document.getElementById("polyKey").value = state.vault.polyKey || "";
@@ -1218,16 +1368,18 @@ document.getElementById("saveShieldBtn").addEventListener("click", ()=>{
 document.getElementById("saveWorkerBtn").addEventListener("click", ()=>{
   state.workerUrl = document.getElementById("workerUrlInput").value.trim();
   LS.set("workerUrl", state.workerUrl);
-  toast(state.workerUrl ? "Custom Worker endpoint saved." : "Cleared — now using the shared default.");
+  toast(state.workerUrl ? "Custom Worker endpoint saved." : (DEFAULT_WORKER_URL ? "Cleared — now using the shared default." : "Cleared custom Worker URL — running Local Only."));
   renderVaultFromState();
+  probeWorkerHealth();
   refreshEverything();
 });
 document.getElementById("resetWorkerBtn").addEventListener("click", ()=>{
   document.getElementById("workerUrlInput").value = "";
   state.workerUrl = "";
   LS.set("workerUrl", "");
-  toast("Switched to the shared default Worker.");
+  toast(DEFAULT_WORKER_URL ? "Switched to the shared default Worker." : "Cleared custom Worker URL — running Local Only.");
   renderVaultFromState();
+  probeWorkerHealth();
   refreshEverything();
 });
 /* Sensitive fields (PEM, secrets, passphrase, Gemini key) start masked and
@@ -1351,6 +1503,7 @@ document.getElementById("execCancel").addEventListener("click", closeExecModal);
 document.getElementById("execOverlay").addEventListener("click", e=>{ if(e.target.id==="execOverlay") closeExecModal(); });
 
 document.getElementById("execConfirm").addEventListener("click", async ()=>{
+  if(DEMO_MODE){ toast("Read-only Sample Slate — exit preview to place real orders."); return; }
   if(!execCtx) return;
   const total = updateExecTotal();
   if(total > deployableCapital()){
@@ -1427,6 +1580,7 @@ document.getElementById("copilotAskBtn").addEventListener("click", async ()=>{
    REFRESH / POLLING / BOOT
    ========================================================================= */
 async function refreshEverything(){
+  probeWorkerHealth();
   const btn = document.getElementById("refreshBtn");
   btn.classList.add("spinning");
   await Promise.allSettled([loadPolymarket(), loadKalshi15(), loadFleet(), loadBalances(), pollCryptoPrices()]);

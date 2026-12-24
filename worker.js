@@ -51,6 +51,52 @@ function notFound() {
   return json({ ok: false, error: "route not found" }, 404);
 }
 
+function safeParseJson(raw, fallback = null) {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+/** SSRF guard: only allow HTTPS Discord webhook URLs. */
+function isValidDiscordWebhookUrl(raw) {
+  if (!raw || typeof raw !== "string") return false;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:") return false;
+    const host = u.hostname.toLowerCase();
+    const allowedHost = host === "discord.com" || host === "discordapp.com" || host === "ptb.discord.com" || host === "canary.discord.com";
+    return allowedHost && /^\/api\/(v\d+\/)?webhooks\/\d+\/[A-Za-z0-9_-]+$/.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Check whether a leg's text plausibly references either team in a game. */
+function legMatchesGame(legText, homeTeam, awayTeam) {
+  const hay = String(legText || "").toLowerCase();
+  const candidates = [homeTeam, awayTeam].filter(Boolean);
+  for (const name of candidates) {
+    const full = String(name).toLowerCase().trim();
+    if (!full) continue;
+    if (hay.includes(full)) return true;
+    const tokens = full.split(/\s+/).filter((tok) => tok.length >= 4);
+    const mascot = tokens[tokens.length - 1];
+    if (mascot && hay.includes(mascot)) return true;
+  }
+  return false;
+}
+
 /** Constant-time-ish random id, good enough for fleet ticket ids. */
 function newId(prefix) {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
@@ -171,7 +217,7 @@ async function handleKalshi15MinLive(env) {
       }
     })
   );
-  return json({ ok: true, fetched_at: Date.now(), series: results });
+  return json({ ok: true, fetched_at: Date.now(), series: results }, 200, { "Cache-Control": "public, max-age=10" });
 }
 
 // ----------------------------------------------------------------------------
@@ -326,7 +372,7 @@ async function handlePolymarketMarkets(env, url) {
     const text = await upstreamResp.text();
     return new Response(text, {
       status: upstreamResp.status,
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=15", ...CORS_HEADERS },
     });
   } catch (err) {
     return json({ ok: false, error: "Upstream Polymarket Gamma request failed: " + String(err) }, 502);
@@ -432,13 +478,18 @@ async function handleFleetIngest(request, env) {
     return badRequest("Body must be JSON: { raw: string, url?: string, webhook?: string }.");
   }
 
+  const ttl = parseInt(env.FLEET_TICKET_TTL_SECONDS || "259200", 10);
+
   if (payload.webhook) {
-    await env.FLEET_KV.put(`fleet:${userId}:webhook`, String(payload.webhook));
+    const wh = String(payload.webhook).trim();
+    if (!isValidDiscordWebhookUrl(wh)) {
+      return badRequest("Invalid webhook URL — only HTTPS Discord webhook URLs are allowed.");
+    }
+    await env.FLEET_KV.put(`fleet:${userId}:webhook`, wh, { expirationTtl: ttl });
   }
 
   const parsed = parseSlipText(payload.raw || payload.text || "");
   const ticketId = newId("slip");
-  const ttl = parseInt(env.FLEET_TICKET_TTL_SECONDS || "259200", 10);
 
   const ticket = {
     id: ticketId,
@@ -493,22 +544,20 @@ async function handleFleetPull(request, env) {
     queue = [];
   }
 
-  await env.FLEET_KV.delete(queueKey);
-
   const idxRaw = await env.FLEET_KV.get(`fleet:${userId}:index`);
-  let ticketIds = [];
-  try {
-    ticketIds = idxRaw ? JSON.parse(idxRaw) : [];
-  } catch {
-    ticketIds = [];
-  }
+  const ticketIds = safeParseJson(idxRaw, []);
   const tickets = [];
-  for (const tid of ticketIds) {
+  for (const tid of Array.isArray(ticketIds) ? ticketIds : []) {
     const t = await env.FLEET_KV.get(`fleet:${userId}:${tid}`);
-    if (t) tickets.push(JSON.parse(t));
+    const parsedTicket = safeParseJson(t, null);
+    if (parsedTicket) tickets.push(parsedTicket);
   }
 
-  return json({ ok: true, alerts: queue, tickets });
+  if (queue.length > 0) {
+    await env.FLEET_KV.delete(queueKey);
+  }
+
+  return json({ ok: true, alerts: queue, tickets }, 200, { "Cache-Control": "no-store" });
 }
 
 async function handleFleetSettle(request, env) {
@@ -532,7 +581,8 @@ async function handleFleetSettle(request, env) {
     ticketIds = [];
   }
   ticketIds = ticketIds.filter((id) => id !== ticketId);
-  await env.FLEET_KV.put(`fleet:${userId}:index`, JSON.stringify(ticketIds));
+  const ttl = parseInt(env.FLEET_TICKET_TTL_SECONDS || "259200", 10);
+  await env.FLEET_KV.put(`fleet:${userId}:index`, JSON.stringify(ticketIds), { expirationTtl: ttl });
   await removeFromActiveIndexIfEmpty(env, userId);
 
   return json({ ok: true });
@@ -694,7 +744,7 @@ function proveMlbZeroPath(leg, linescore, teams) {
 
 async function fetchMlbGameState(env) {
   // Today's schedule with linescore hydration.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
   const url = `${env.MLB_STATS_BASE}/schedule?sportId=1&date=${today}&hydrate=linescore`;
   const resp = await fetch(url, { headers: { Accept: "application/json" } });
   if (!resp.ok) return [];
@@ -787,7 +837,7 @@ async function dispatchWebhookAlert(env, userId, ticket, deadLegs) {
   queue.push(alert);
   await env.FLEET_KV.put(queueKey, JSON.stringify(queue), { expirationTtl: 86400 });
 
-  if (webhook) {
+  if (webhook && isValidDiscordWebhookUrl(webhook)) {
     try {
       await fetch(webhook, {
         method: "POST",
@@ -842,27 +892,30 @@ async function runSentinelSweep(env) {
 
     for (const ticketId of ticketIds) {
       const raw = await env.FLEET_KV.get(`fleet:${userId}:${ticketId}`);
-      if (!raw) continue;
-      const ticket = JSON.parse(raw);
-      if (ticket.status !== "active") continue;
+      const ticket = safeParseJson(raw, null);
+      if (!ticket || ticket.status !== "active") continue;
 
       checked++;
       const deadLegs = [];
+      const legs = Array.isArray(ticket.legs) ? ticket.legs : [];
 
-      for (const leg of ticket.legs) {
+      for (const leg of legs) {
         for (const g of mlbGames) {
+          if (!legMatchesGame(leg, g.home, g.away)) continue;
           if (proveMlbZeroPath(leg, g.linescore, { home: g.home, away: g.away })) {
             deadLegs.push({ leg, sport: "MLB", game: `${g.away} @ ${g.home}` });
           }
         }
         for (const g of nflGames) {
+          if (!legMatchesGame(leg, g.home, g.away)) continue;
           if (proveNflZeroPath(leg, g)) {
             deadLegs.push({ leg, sport: "NFL", game: `${g.away} @ ${g.home}` });
           }
         }
       }
 
-      ticket.lastCheckedAt = Date.now();
+      const now = Date.now();
+      let shouldWrite = !ticket.lastCheckedAt || (now - ticket.lastCheckedAt) >= 600000;
 
       if (deadLegs.length > 0) {
         const gotLock = await tryAcquireSalvageMutex(env, ticketId);
@@ -870,13 +923,19 @@ async function runSentinelSweep(env) {
           ticket.status = "zero_path_eliminated";
           ticket.zeroPath = true;
           ticket.deadLegs = deadLegs;
+          ticket.lastCheckedAt = now;
+          shouldWrite = true;
           await dispatchWebhookAlert(env, userId, ticket, deadLegs);
         }
+      } else if (shouldWrite) {
+        ticket.lastCheckedAt = now;
       }
 
-      await env.FLEET_KV.put(`fleet:${userId}:${ticketId}`, JSON.stringify(ticket), {
-        expirationTtl: parseInt(env.FLEET_TICKET_TTL_SECONDS || "259200", 10),
-      });
+      if (shouldWrite) {
+        await env.FLEET_KV.put(`fleet:${userId}:${ticketId}`, JSON.stringify(ticket), {
+          expirationTtl: parseInt(env.FLEET_TICKET_TTL_SECONDS || "259200", 10),
+        });
+      }
     }
   }
 
@@ -934,9 +993,18 @@ export default {
       }
 
       if (path === "/api/sentinel/run-now" && request.method === "POST") {
-        // Manual trigger, handy for local testing without waiting on cron.
+        // Fail-closed auth guard: requires SENTINEL_ADMIN_TOKEN Worker secret.
+        if (!env.SENTINEL_ADMIN_TOKEN) {
+          return json({ ok: false, error: "Manual sentinel trigger disabled (SENTINEL_ADMIN_TOKEN not configured)." }, 503);
+        }
+        const authHeader = request.headers.get("Authorization") || "";
+        const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        const supplied = request.headers.get("X-SENTINEL-TOKEN") || bearer;
+        if (!timingSafeEqualStr(supplied, env.SENTINEL_ADMIN_TOKEN)) {
+          return json({ ok: false, error: "Unauthorized." }, 401);
+        }
         const result = await runSentinelSweep(env);
-        return json(result);
+        return json(result, 200, { "Cache-Control": "no-store" });
       }
 
       return notFound();

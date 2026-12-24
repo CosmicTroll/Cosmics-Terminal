@@ -171,13 +171,27 @@ header.topbar{
 .hb-list li.hb-opp button{ color:#7ff7b8; }
 .hb-demo-note{
   margin-top:4px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);
-  font-size:11.5px; color:var(--cyan); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+  font-size:11.5px; color:var(--muted, #94a3b8); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+}
+.hb-demo-note.is-active{
+  color:var(--cyan);
 }
 .hb-demo-note button{
-  background:transparent; border:1px solid rgba(0,242,254,0.35); border-radius:999px;
-  color:var(--cyan); font-size:11px; font-weight:600; padding:2px 9px; cursor:pointer;
+  margin-left:auto;
+  background:transparent; border:1px solid rgba(255,255,255,0.18); border-radius:999px;
+  color:var(--ink, #e2e8f0); font-size:11px; font-weight:600; padding:2px 10px; cursor:pointer;
+  transition:background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.hb-demo-note button:hover{ background:rgba(0,242,254,0.14); }
+.hb-demo-note button:hover{
+  background:rgba(255,255,255,0.08); border-color:rgba(0,242,254,0.35); color:var(--cyan);
+}
+.hb-demo-note.is-active button{
+  border-color:rgba(0,242,254,0.35); color:var(--cyan);
+}
+.hb-demo-note.is-active button:hover{
+  background:rgba(0,242,254,0.14);
+}
+.hb-demo-note[hidden], .hb-list[hidden], [hidden]{ display:none !important; }
 @keyframes pulse{ 0%,100%{ opacity:1;} 50%{ opacity:0.35;} }
 .iconbtn{
   width:34px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--surface);
@@ -456,19 +470,15 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <div class="hb-meta" id="hbLastChecked">Checking feeds…</div>
     </div>
     <ul class="hb-list" id="hbStatusList" hidden></ul>
-    <div class="hb-demo-note" id="hbDemoNote" hidden>
-      <span>Preview Sample Slate is active (read-only sample data — no live keys touched).</span>
-      <button type="button" data-exit-demo="1">Exit Preview</button>
+    <div class="hb-demo-note" id="hbDemoNote">
+      <span id="hbDemoText">Read-only sample walkthrough available — no live keys touched.</span>
+      <button type="button" id="hbDemoActionBtn" data-toggle-demo="1">Preview Sample Slate</button>
     </div>
   </section>
   <!-- ============================= DESK 1: HUB ============================= -->
   <section class="desk active" id="desk-hub">
     <div class="demo-bar" id="demoBannerHub" hidden>
       <span><strong>Preview Sample Slate</strong> — Read-only sample CPT scores &amp; 75/25 bankroll reserve sizing.</span>
-    </div>
-    <div class="deskhead" style="margin-top:12px;">
-      <h2>Sample Walkthrough</h2>
-      <button class="demo-toggle-btn" id="demoToggleBtnHub" type="button" data-toggle-demo="1">Preview Sample Slate</button>
     </div>
     <div class="deskhead">
       <h2>Poly vs. Kalshi Hedge Matcher</h2>
@@ -855,7 +865,20 @@ function renderHomebaseBanner(){
     listEl.hidden = true;
     listEl.innerHTML = "";
   }
-  if(demoEl) demoEl.hidden = !DEMO_MODE;
+  if(demoEl){
+    demoEl.hidden = false;
+    demoEl.classList.toggle("is-active", DEMO_MODE);
+    const demoTextEl = document.getElementById("hbDemoText");
+    const demoBtnEl = document.getElementById("hbDemoActionBtn");
+    if(demoTextEl){
+      demoTextEl.textContent = DEMO_MODE
+        ? "Preview Sample Slate is active (read-only sample data — no live keys touched)."
+        : "Read-only sample walkthrough available — no live keys touched.";
+    }
+    if(demoBtnEl){
+      demoBtnEl.textContent = DEMO_MODE ? "Exit Preview" : "Preview Sample Slate";
+    }
+  }
   metaEl.textContent = fmtRelativeTime(hbState.lastCheckedAt);
 }
 document.addEventListener("click", (e)=>{
@@ -1581,8 +1604,13 @@ function applyDemoMode(on){
     if(b) b.hidden = true; // consolidated into #hbStatusBanner -> #hbDemoNote
   });
   document.querySelectorAll("[data-toggle-demo]").forEach(btn => {
-    btn.hidden = DEMO_MODE;
-    btn.textContent = "Preview Sample Slate";
+    if(btn.id === "hbDemoActionBtn"){
+      btn.hidden = false;
+      btn.textContent = DEMO_MODE ? "Exit Preview" : "Preview Sample Slate";
+    } else {
+      btn.hidden = DEMO_MODE;
+      btn.textContent = "Preview Sample Slate";
+    }
   });
   if(DEMO_MODE){
     renderSampleHubCards();

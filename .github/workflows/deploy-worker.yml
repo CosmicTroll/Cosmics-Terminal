@@ -10,9 +10,6 @@ on:
       - '.github/workflows/**'
   workflow_dispatch:
 
-env:
-  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -25,6 +22,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Syntax Check worker.js
+        run: node --check worker.js
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3

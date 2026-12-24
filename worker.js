@@ -1013,10 +1013,10 @@ function normalizeEntityTokens(text) {
 
 function inferHedgeCategory(text) {
   const t = String(text || "").toLowerCase();
-  if (/(cs2|dota|valorant|lol|league of legends|esports|bo3|bo5)/.test(t)) return "esports";
-  if (/(mlb|nfl|nba|nhl|ncaa|ufc|tennis|soccer|baseball|football|basketball|pitcher|touchdown|runs|goals)/.test(t)) return "sports";
+  if (/(cs2|cs:go|counter[- ]strike|dota|valorant|\bvct\b|\blol\b|league of legends|\blck\b|\blec\b|\blcs\b|esports?|rocket league|rainbow six|overwatch|call of duty|\bbo3\b|\bbo5\b)/.test(t)) return "esports";
+  if (/(mlb|nfl|nba|nhl|ncaa|ufc|mma|boxing|tennis|atp|wta|soccer|premier league|la liga|uefa|world cup|golf|pga|f1|formula 1|baseball|football|basketball|hockey|super bowl|stanley cup|world series|champion|playoffs|bruins|celtics|patriots|chiefs|bills|bengals|colts|texans|eagles|pitcher|touchdown|runs|goals)/.test(t)) return "sports";
   if (/(btc|bitcoin|eth|ethereum|sol|solana|xrp|doge|pol|polygon|crypto)/.test(t)) return "crypto";
-  if (/(fed|fomc|cpi|inflation|rate cut|rate hold|gdp|jobs|payroll|tariff|election|senate|house|president)/.test(t)) return "macro";
+  if (/(fed|fomc|cpi|inflation|rate cut|rate hold|gdp|jobs|payroll|tariff|election|senate|house|president|oil|wti|gold|silver)/.test(t)) return "macro";
   return "other";
 }
 
@@ -1069,7 +1069,10 @@ function polyFeeEstimateCents() {
 function evaluateHedgePair(k, p) {
   if (k.category !== p.category || k.category === "other") return null;
   const dDiff = dayDiff(k.dateKey, p.dateKey);
-  if (dDiff > 2) return null;
+  const isFuture = /(champion|super bowl|stanley cup|world series|playoffs|2027|2028)/.test(
+    `${k.title} ${p.title}`.toLowerCase()
+  );
+  if (dDiff > (isFuture ? 14 : 3)) return null;
 
   const setK = new Set(k.tokens);
   const shared = p.tokens.filter((t) => setK.has(t));
@@ -1147,9 +1150,12 @@ async function handleHedgeMatches(env, url) {
   const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "20", 10)));
   const warnings = [];
 
-  const [kRes, pRes] = await Promise.allSettled([
-    fetch(`${env.KALSHI_API_BASE}/markets?status=open&limit=100`, { headers: { Accept: "application/json" } }),
-    fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=60&active=true&closed=false&order=volume24hr&ascending=false`, {
+  const [kRes, pRes, pEsportsRes] = await Promise.allSettled([
+    fetch(`${env.KALSHI_API_BASE}/markets?status=open&limit=1000`, { headers: { Accept: "application/json" } }),
+    fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=100&active=true&closed=false&order=volume24hr&ascending=false`, {
+      headers: { Accept: "application/json" },
+    }),
+    fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=40&active=true&closed=false&tag=esports&order=volume24hr&ascending=false`, {
       headers: { Accept: "application/json" },
     }),
   ]);
@@ -1180,9 +1186,25 @@ async function handleHedgeMatches(env, url) {
   }
 
   const polyNorm = [];
+  const pEventMap = new Map();
   if (pRes.status === "fulfilled" && pRes.value.ok) {
     const pEvents = safeParseJson(await pRes.value.text(), []);
     for (const ev of Array.isArray(pEvents) ? pEvents : []) {
+      const key = ev.id || ev.slug || ev.title;
+      if (key && !pEventMap.has(key)) pEventMap.set(key, ev);
+    }
+  } else {
+    warnings.push("Polymarket markets feed unavailable — showing 0 live pairs.");
+  }
+  if (pEsportsRes.status === "fulfilled" && pEsportsRes.value.ok) {
+    const eEvents = safeParseJson(await pEsportsRes.value.text(), []);
+    for (const ev of Array.isArray(eEvents) ? eEvents : []) {
+      const key = ev.id || ev.slug || ev.title;
+      if (key && !pEventMap.has(key)) pEventMap.set(key, ev);
+    }
+  }
+  if (pEventMap.size > 0) {
+    for (const ev of pEventMap.values()) {
       const evTitle = ev.title || "";
       const markets = Array.isArray(ev.markets) ? ev.markets : [];
       for (const m of markets) {
@@ -1209,8 +1231,6 @@ async function handleHedgeMatches(env, url) {
         });
       }
     }
-  } else {
-    warnings.push("Polymarket markets feed unavailable — showing 0 live pairs.");
   }
 
   const matches = [];
@@ -1321,4 +1341,4 @@ export default {
     ctx.waitUntil(runSentinelSweep(env));
   },
 };
-Displaying worker.js.
+Displaying worker.js. 

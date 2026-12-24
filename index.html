@@ -1,8 +1,3 @@
-
-index.html
-
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -631,9 +626,9 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
   <button class="copilot-toggle" id="copilotToggle" title="Quant Copilot" aria-label="Quant Copilot">🧠</button>
   <div class="copilot-panel" id="copilotPanel">
     <h4>QUANT COPILOT — spread &amp; fee analysis only</h4>
-    <div class="body" id="copilotBody">Tap a market's "Analyze" action, or ask about the currently selected instrument's spread below. This copilot never predicts outcomes — it only reasons about price, spread, and fee drag.</div>
+    <div class="body" id="copilotBody">Plain-English price, fee &amp; hedge check. Tap 🧠 on any card for instant math — add a Gemini key in Vault for plain-English explanations. Never predicts winners.</div>
     <div class="askrow">
-      <input type="text" id="copilotAsk" placeholder="e.g. is this spread worth resting a limit?">
+      <input type="text" id="copilotAsk" placeholder="e.g. How much do fees eat here?">
       <button class="btn primary" id="copilotAskBtn" style="flex:0 0 64px;">Ask</button>
     </div>
   </div>
@@ -1281,7 +1276,7 @@ function renderCryptoCardHtml(c){
     + '<div class="cbtnrow">'
     +   '<button class="btn long" onclick="openExecModal(\'perp\', '+attrPayload({sym:c.sym, title:c.name+" Perp", side:"LONG", price:d.price||0})+')">Long</button>'
     +   '<button class="btn short" onclick="openExecModal(\'perp\', '+attrPayload({sym:c.sym, title:c.name+" Perp", side:"SHORT", price:d.price||0})+')">Short</button>'
-    +   '<button class="btn ghost" style="flex:0 0 40px;" onclick="askCopilotAbout('+attrPayload({venue:"Perp", sym:c.sym, price:d.price||0, chg24h:chg||0, marginApr:MARGIN_APR})+')">🧠</button>'
+    +   '<button class="btn ghost" style="flex:0 0 40px;" onclick="askCopilotAbout('+attrPayload({venue:"Perp", sym:c.sym, price:d.price||0, chg24h:chg||0, ...(MARGIN_APR!=null ? {marginApr:MARGIN_APR} : {})})+')">🧠</button>'
     + '</div>'
     + '</div>';
 }
@@ -1497,6 +1492,24 @@ function renderHedgeCardHtml(p){
     +   '</div>'
     + '</div>'
     + '<div class="hedge-note">'+escapeHtml(p.resolutionNote)+'</div>'
+    + '<div class="cbtnrow" style="margin-top:2px;">'
+    +   '<button class="btn ghost" type="button" onclick="askCopilotAbout('+attrPayload({
+          venue:"Poly vs. Kalshi Hedge",
+          title:p.title,
+          matchType:p.matchTier,
+          yesVenue:p.yesLeg.venue,
+          yesAsk:p.yesLeg.askCents,
+          noVenue:p.noLeg.venue,
+          noAsk:p.noLeg.askCents,
+          combinedCostCents:p.combinedCostCents,
+          grossSpreadCents:p.grossSpreadCents,
+          estFeesCents:p.estFeesCents,
+          netEdgeCents:p.netEdgeCents,
+          contracts:s.contracts,
+          deployableCapUsd:s.max75 || defaultBudget,
+          riskNote:p.resolutionNote
+        })+')">🧠 Ask Copilot</button>'
+    + '</div>'
     + '</div>';
 }
 function renderHedgeMatches(){
@@ -1835,36 +1848,90 @@ document.getElementById("copilotToggle").addEventListener("click", ()=>{
 function pauseCarousels(pause){
   document.querySelectorAll(".carousel").forEach(c=>{ c.style.overflowX = pause ? "hidden" : "auto"; });
 }
+function buildCopilotMath(ctx){
+  const c = ctx || {};
+  const lines = [];
+  const math = {};
+  if(typeof c.combinedCostCents === "number"){
+    const cost = Number(c.combinedCostCents.toFixed(1));
+    const gross = Number((100 - cost).toFixed(1));
+    const fees = typeof c.estFeesCents === "number" ? Number(c.estFeesCents.toFixed(1)) : 0;
+    const net = Number((gross - fees).toFixed(1));
+    math.combinedCostCents = cost;
+    math.breakevenPct = cost;
+    math.grossSpreadCents = gross;
+    math.estFeesCents = fees;
+    math.netEdgeCents = net;
+    if(typeof c.contracts === "number") math.contracts = c.contracts;
+    if(typeof c.deployableCapUsd === "number") math.deployableCapUsd = Number(c.deployableCapUsd.toFixed(2));
+    lines.push("• Match: " + (c.matchType === "EXACT" ? "Exact Match" : "Similar (check rule wording)"));
+    lines.push("• Combined cost: " + cost + "¢ (" + cost + "% breakeven) · Gap: " + (gross>=0?"+":"") + gross + "¢");
+    lines.push("• Est. fees: " + fees + "¢ · Net after fees: " + (net>=0?"+":"") + net + "¢/contract");
+    if(math.contracts != null) lines.push("• Sample sizing: " + math.contracts + " contracts (75/25 cap: $" + (math.deployableCapUsd ?? 0).toFixed(2) + ")");
+  } else if(typeof c.yesBid === "number" && typeof c.yesAsk === "number"){
+    const spread = Number((c.yesAsk - c.yesBid).toFixed(1));
+    const mid = Number(((c.yesAsk + c.yesBid) / 2).toFixed(1));
+    const fee = Math.max(1, Math.ceil(0.07 * (c.yesAsk/100) * (1 - c.yesAsk/100) * 100));
+    math.spreadCents = spread;
+    math.impliedMidPct = mid;
+    math.estTakerFeeCents = fee;
+    lines.push("• Bid/Ask: " + c.yesBid + "¢ / " + c.yesAsk + "¢ (spread: " + spread + "¢)");
+    lines.push("• Implied midpoint: " + mid + "% · Est. taker fee: ~" + fee + "¢");
+  } else if(typeof c.yes === "number"){
+    const pct = Number((c.yes * 100).toFixed(1));
+    math.impliedYesPct = pct;
+    lines.push("• Implied YES price: " + pct + "¢ (" + pct + "% breakeven)");
+  } else if(typeof c.price === "number" && c.price > 0){
+    lines.push("• Spot price: $" + Number(c.price).toLocaleString(undefined,{maximumFractionDigits: c.price<10?4:2}));
+    if(typeof c.chg24h === "number") lines.push("• 24h move: " + (c.chg24h>=0?"+":"") + c.chg24h.toFixed(2) + "%");
+  }
+  return { math, text: lines.join("\n") };
+}
 window.askCopilotAbout = async function(contextJson){
   const context = typeof contextJson === "string" ? JSON.parse(contextJson) : contextJson;
   state.copilotContext = context;
   document.getElementById("copilotPanel").classList.add("open");
   const body = document.getElementById("copilotBody");
-  if(!state.vault.geminiKey){ body.textContent = "Add a Gemini API key in the Vault to enable live spread analysis. Context captured: " + JSON.stringify(context); return; }
-  body.textContent = "Analyzing spread…";
+  const det = buildCopilotMath(context);
+  const header = det.text ? det.text + "\n\n" : "";
+  if(!state.vault.geminiKey){
+    body.textContent = header + "Add a Gemini API key in Vault for a plain-English explanation of these numbers.";
+    return;
+  }
+  body.textContent = header + "Writing plain-English breakdown…";
   try{
     const data = await api("/api/agent/gemini", {
       method:"POST",
       headers:{ "Content-Type":"application/json", "X-GEMINI-KEY": state.vault.geminiKey },
-      body: JSON.stringify({ marketContext: context, question:"Analyze the current spread, fee drag, and suggest a resting limit price." })
+      body: JSON.stringify({
+        marketContext: context,
+        deterministicMath: det.math,
+        question:"Explain in plain English how much fees eat into the gap, whether waiting for a better price makes sense, and any rule or exit risks."
+      })
     });
-    body.textContent = data.ok ? data.analysis : ("Copilot error: "+data.error);
-  }catch(e){ body.textContent = "Copilot unreachable: "+e.message; }
+    body.textContent = header + (data.ok ? data.analysis : ("Copilot error: "+data.error));
+  }catch(e){ body.textContent = header + "Copilot unreachable: "+e.message; }
 };
 document.getElementById("copilotAskBtn").addEventListener("click", async ()=>{
   const q = document.getElementById("copilotAsk").value.trim();
   if(!q) return;
-  if(!state.vault.geminiKey){ toast("Add a Gemini key in the Vault first."); return; }
   const body = document.getElementById("copilotBody");
-  body.textContent = "Thinking…";
+  const det = buildCopilotMath(state.copilotContext || {});
+  const header = det.text ? det.text + "\n\n" : "";
+  if(!state.vault.geminiKey){
+    body.textContent = header + "Add a Gemini API key in Vault to ask follow-up questions.";
+    toast("Add a Gemini key in the Vault first.");
+    return;
+  }
+  body.textContent = header + "Thinking…";
   try{
     const data = await api("/api/agent/gemini", {
       method:"POST",
       headers:{ "Content-Type":"application/json", "X-GEMINI-KEY": state.vault.geminiKey },
-      body: JSON.stringify({ marketContext: state.copilotContext || {}, question: q })
+      body: JSON.stringify({ marketContext: state.copilotContext || {}, deterministicMath: det.math, question: q })
     });
-    body.textContent = data.ok ? data.analysis : ("Copilot error: "+data.error);
-  }catch(e){ body.textContent = "Copilot unreachable: "+e.message; }
+    body.textContent = header + (data.ok ? data.analysis : ("Copilot error: "+data.error));
+  }catch(e){ body.textContent = header + "Copilot unreachable: "+e.message; }
   document.getElementById("copilotAsk").value = "";
 });
 /* =========================================================================

@@ -1,3 +1,8 @@
+
+index.html
+
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -55,12 +60,10 @@ a{ color:var(--cyan); text-decoration:none; }
 button{ font-family:inherit; }
 ::selection{ background:rgba(0,242,254,0.25); }
 :focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; border-radius:4px; }
-
 .mono{ font-family:var(--mono); font-variant-numeric:tabular-nums; }
 .dim{ color:var(--ink-dim); }
 .faint{ color:var(--ink-faint); }
 .up{ color:var(--green); } .down{ color:var(--red); } .warn{ color:var(--amber); } .live{ color:var(--cyan); }
-
 /* ---------- header ---------- */
 header.topbar{
   position:sticky; top:var(--safe-t); z-index:40;
@@ -141,7 +144,6 @@ header.topbar{
   color:var(--ink); font-family:var(--mono); font-size:12px; padding:4px 7px;
 }
 .hedge-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; }
-
 /* ---------- Homebase-inspired top status banner ---------- */
 .hb-banner{
   margin:10px 16px 0; padding:12px 15px; border-radius:var(--radius);
@@ -181,8 +183,6 @@ header.topbar{
   color:var(--cyan); font-size:11px; font-weight:600; padding:2px 9px; cursor:pointer;
 }
 .hb-demo-note button:hover{ background:rgba(0,242,254,0.14); }
-
-
 @keyframes pulse{ 0%,100%{ opacity:1;} 50%{ opacity:0.35;} }
 .iconbtn{
   width:34px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--surface);
@@ -198,7 +198,6 @@ a.kofi{
   white-space:nowrap;
 }
 a.kofi:hover{ background:rgba(255,183,3,0.16); }
-
 /* ---------- desk nav ---------- */
 nav.desknav{
   display:flex; gap:4px; padding:8px 16px; overflow-x:auto; background:var(--surface);
@@ -212,7 +211,6 @@ nav.desknav::-webkit-scrollbar{ display:none; }
 }
 .desktab:hover{ color:var(--ink); }
 .desktab.active{ background:var(--card); border-color:var(--line); color:var(--cyan); }
-
 /* ---------- toolbar (search / filter / sort) ---------- */
 .toolbar{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 16px; }
 .searchbox{
@@ -235,7 +233,6 @@ nav.desknav::-webkit-scrollbar{ display:none; }
   color:var(--ink-dim); font-size:12px; cursor:pointer; white-space:nowrap;
 }
 .sortbtn.active{ border-color:var(--green); color:var(--green); }
-
 /* ---------- layout / desks ---------- */
 main{ padding:4px 16px 90px; max-width:1180px; margin:0 auto; }
 .desk{ display:none; }
@@ -244,10 +241,8 @@ main{ padding:4px 16px 90px; max-width:1180px; margin:0 auto; }
 .deskhead{ display:flex; align-items:baseline; justify-content:space-between; margin:18px 0 10px; }
 .deskhead h2{ font-size:15px; margin:0; letter-spacing:0.2px; }
 .deskhead .count{ font-size:12px; color:var(--ink-faint); }
-
 .grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:10px; }
 .grid.wide{ grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); }
-
 /* ---------- cards ---------- */
 .card{
   background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:13px;
@@ -280,17 +275,14 @@ main{ padding:4px 16px 90px; max-width:1180px; margin:0 auto; }
 .progress{ height:4px; background:var(--line); border-radius:3px; overflow:hidden; }
 .progress > i{ display:block; height:100%; background:linear-gradient(90deg, var(--cyan), var(--green)); }
 .countdown{ font-family:var(--mono); font-weight:700; }
-
 .emptystate{
   border:1px dashed var(--line); border-radius:var(--radius); padding:30px 16px; text-align:center;
   color:var(--ink-faint); font-size:13px;
 }
 .emptystate .big{ font-size:26px; margin-bottom:6px; }
-
 /* ---------- hub carousel ---------- */
 .carousel{ display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x proximity; padding-bottom:4px; scrollbar-width:thin; }
 .carousel .card{ flex:0 0 240px; scroll-snap-align:start; }
-
 /* ---------- fleet ---------- */
 .ingestbox{
   background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:13px; margin-bottom:14px;
@@ -307,7 +299,6 @@ main{ padding:4px 16px 90px; max-width:1180px; margin:0 auto; }
 .leglist{ list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
 .leglist li{ font-size:12px; color:var(--ink-dim); padding:5px 8px; background:var(--surface); border-radius:6px; border-left:2px solid var(--line); }
 .leglist li.dead{ color:var(--red); border-left-color:var(--red); text-decoration:line-through; }
-
 /* ---------- vault ---------- */
 .vaultgrid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:16px; }
 .balcard{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; }
@@ -346,7 +337,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
 .dangerzone{ border-color:var(--red-dim) !important; }
 .btn.danger{ border-color:var(--red); color:var(--red); background:transparent; }
 .btn.danger:hover{ background:rgba(255,51,102,0.1); }
-
 /* ---------- modal ---------- */
 .modal-overlay{
   position:fixed; inset:0; width:100vw; height:100vh; background:rgba(2,3,10,0.72); backdrop-filter:blur(3px);
@@ -376,7 +366,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
 }
 .shieldwarn.show{ display:block; }
 .modal-actions{ display:flex; gap:8px; }
-
 /* ---------- copilot drawer ---------- */
 .copilot{
   position:fixed; right:14px; bottom:calc(var(--safe-b) + 78px); z-index:60; width:min(340px, calc(100vw - 28px));
@@ -395,7 +384,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
 .copilot-panel .body{ font-size:12.5px; line-height:1.5; color:var(--ink-dim); white-space:pre-wrap; }
 .copilot-panel .askrow{ display:flex; gap:6px; margin-top:10px; }
 .copilot-panel .askrow input{ flex:1; background:var(--surface); border:1px solid var(--line); border-radius:7px; color:var(--ink); padding:7px 9px; font-size:12px; }
-
 /* ---------- bottom tab bar (mobile) ---------- */
 .tabbar{
   position:fixed; left:0; right:0; bottom:0; z-index:50; display:none;
@@ -424,7 +412,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
 </style>
 </head>
 <body>
-
 <header class="topbar">
   <div class="brand">
     <div class="mark"></div>
@@ -440,7 +427,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.36"/><path d="M21 3v6h-6"/></svg>
   </button>
 </header>
-
 <nav class="desknav" id="deskNav">
   <button class="desktab active" data-desk="hub">🎯 Hub</button>
   <button class="desktab" data-desk="poly">🟣 Poly</button>
@@ -448,7 +434,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
   <button class="desktab" data-desk="fleet">🏈 Fleet</button>
   <button class="desktab" data-desk="vault">💼 Vault</button>
 </nav>
-
 <div class="toolbar">
   <div class="searchbox">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -469,7 +454,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
     <button class="sortbtn" data-sort="ending">Ending Soon</button>
   </div>
 </div>
-
 <main>
   <section class="hb-banner ok" id="hbStatusBanner" role="status" aria-live="polite">
     <div class="hb-head">
@@ -479,21 +463,18 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
     <ul class="hb-list" id="hbStatusList" hidden></ul>
     <div class="hb-demo-note" id="hbDemoNote" hidden>
       <span>Preview Sample Slate is active (read-only sample data — no live keys touched).</span>
-      <button type="button" data-exit-demo="1">Exit preview</button>
+      <button type="button" data-exit-demo="1">Exit Preview</button>
     </div>
   </section>
-
   <!-- ============================= DESK 1: HUB ============================= -->
   <section class="desk active" id="desk-hub">
     <div class="demo-bar" id="demoBannerHub" hidden>
-      <span><strong>Preview Sample Slate</strong> — Read-only sample CPT scores &amp; 75/25 bankroll reserve sizing. No API keys or Worker required.</span>
-      <button class="btn ghost" style="flex:none;padding:4px 10px;" type="button" data-exit-demo="1">Exit Preview</button>
+      <span><strong>Preview Sample Slate</strong> — Read-only sample CPT scores &amp; 75/25 bankroll reserve sizing.</span>
     </div>
     <div class="deskhead" style="margin-top:12px;">
       <h2>Sample Walkthrough</h2>
       <button class="demo-toggle-btn" id="demoToggleBtnHub" type="button" data-toggle-demo="1">Preview Sample Slate</button>
     </div>
-
     <div class="deskhead">
       <h2>Poly vs. Kalshi Hedge Matcher</h2>
       <span class="count" id="hedgeCount">0 pairs</span>
@@ -504,17 +485,13 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <button class="fpill" type="button" data-hedge-filter="SIMILAR">Similar (Check Rules)</button>
     </div>
     <div class="grid wide" id="hedgeGrid"></div>
-
     <div class="deskhead"><h2>Top Sports Picks</h2><span class="count" id="hubSportsCount">—</span></div>
     <div class="carousel" id="hubSportsCarousel"></div>
-
     <div class="deskhead"><h2>Esports Desk</h2><span class="count" id="hubEsportsCount">—</span></div>
     <div class="carousel" id="hubEsportsCarousel"></div>
-
     <div class="deskhead"><h2>Macro &amp; 15-Minute Flash</h2><span class="count"></span></div>
     <div class="grid" id="hubMacroGrid"></div>
   </section>
-
   <!-- ============================= DESK 2: POLYMARKET ============================= -->
   <section class="desk" id="desk-poly">
     <div class="deskhead"><h2>Polymarket Live Feed</h2><span class="count" id="polyCount">—</span></div>
@@ -522,24 +499,19 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <div class="emptystate"><div class="big">🟣</div>Loading Polymarket events…</div>
     </div>
   </section>
-
   <!-- ============================= DESK 3: KALSHI ============================= -->
   <section class="desk" id="desk-kalshi">
     <div class="deskhead"><h2>15-Minute Fast Markets</h2><span class="count">8 series</span></div>
     <div class="grid" id="kalshi15Grid"></div>
-
     <div class="deskhead"><h2>Crypto Perpetuals</h2><span class="count">18 assets</span></div>
     <div class="grid" id="cryptoPerpGrid"></div>
-
     <div class="deskhead"><h2>Continuous Commodities</h2><span class="count">5 contracts</span></div>
     <div class="grid" id="commodityGrid"></div>
   </section>
-
   <!-- ============================= DESK 4: FLEET ============================= -->
   <section class="desk" id="desk-fleet">
     <div class="demo-bar" id="demoBannerFleet" hidden>
-      <span><strong>Preview Sample Slate</strong> — Showing read-only sample Fleet slip &amp; 75/25 reserve rule. Paste or ingest disabled while previewing.</span>
-      <button class="btn ghost" style="flex:none;padding:4px 10px;" type="button" data-exit-demo="1">Exit Preview</button>
+      <span><strong>Preview Sample Slate</strong> — Showing read-only sample Fleet slip &amp; 75/25 reserve rule.</span>
     </div>
     <div class="deskhead" style="margin-top:12px;">
       <h2>Fleet Demo</h2>
@@ -561,7 +533,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <div class="emptystate"><div class="big">🏈</div>No slips yet — paste one above, or share a bet slip into this app from your phone's share sheet.</div>
     </div>
   </section>
-
   <!-- ============================= DESK 5: VAULT ============================= -->
   <section class="desk" id="desk-vault">
     <div class="deskhead"><h2>Live Balances</h2><span class="count"></span></div>
@@ -571,7 +542,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <div class="balcard deploy"><div class="label">Deployable Capital</div><div class="value mono" id="balDeployable">$0.00</div></div>
       <div class="balcard shield"><div class="label">Shielded Reserve Floor</div><div class="value mono" id="balShield">$5.00</div></div>
     </div>
-
     <div class="section-card">
       <h3>75/25 Capital Shield</h3>
       <div class="field">
@@ -581,7 +551,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       </div>
       <button class="btn primary" id="saveShieldBtn" style="max-width:220px;">Save Reserve</button>
     </div>
-
     <div class="section-card">
       <h3>Worker Endpoint</h3>
       <p class="hint" id="workerEndpointStatus" style="margin:0 0 10px;">—</p>
@@ -595,7 +564,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
         <button class="btn ghost" id="resetWorkerBtn">Use Shared Default</button>
       </div>
     </div>
-
     <div class="section-card">
       <h3>BYOK Credentials — stored only in this browser's localStorage</h3>
       <div class="field">
@@ -636,7 +604,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <button class="btn primary" id="saveVaultBtn" style="max-width:220px;">Save Credentials</button>
       <p class="hint" style="margin-top:8px;">Credentials never leave this device except as headers on the single request they authenticate. The Worker is a stateless relay — it does not have a database of user keys.</p>
     </div>
-
     <div class="section-card">
       <h3>Terminal Telemetry</h3>
       <div class="vaultgrid">
@@ -645,7 +612,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
         <div class="balcard"><div class="label">Polymarket Share</div><div class="value mono" id="pnlPolyShare">—</div></div>
       </div>
     </div>
-
     <div class="section-card">
       <h3>Display</h3>
       <div class="zoomrow">
@@ -654,16 +620,13 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
         <span class="mono" id="zoomValue" style="width:44px;text-align:right;">100%</span>
       </div>
     </div>
-
     <div class="section-card dangerzone">
       <h3>Reset</h3>
       <p class="hint" style="margin-bottom:10px;">Purges every credential, cached balance, and preference from this browser's localStorage. Cannot be undone.</p>
       <button class="btn danger" id="purgeBtn">Purge Local Vault</button>
     </div>
   </section>
-
 </main>
-
 <div class="copilot" id="copilotWidget">
   <button class="copilot-toggle" id="copilotToggle" title="Quant Copilot" aria-label="Quant Copilot">🧠</button>
   <div class="copilot-panel" id="copilotPanel">
@@ -675,7 +638,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
     </div>
   </div>
 </div>
-
 <nav class="tabbar">
   <div class="row">
     <button class="tabbtn active" data-desk="hub"><span class="ic">🎯</span>Hub</button>
@@ -685,7 +647,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
     <button class="tabbtn" data-desk="vault"><span class="ic">💼</span>Vault</button>
   </div>
 </nav>
-
 <!-- ============================= EXECUTION MODAL ============================= -->
 <div class="modal-overlay" id="execOverlay">
   <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="execTitle">
@@ -694,7 +655,6 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <button class="mclose" id="execClose" aria-label="Close">✕</button>
     </div>
     <div class="dim mono" id="execSubtitle" style="font-size:12px;"></div>
-
     <div class="modal-row">
       <label>Side</label>
       <div class="cbtnrow">
@@ -702,35 +662,28 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
         <button class="btn no" id="execSideNo">NO / SHORT</button>
       </div>
     </div>
-
     <div class="modal-row">
       <label id="execQtyLabel">Contracts / Size</label>
       <input type="number" id="execQty" min="1" step="1" value="1">
     </div>
-
     <div class="modal-row">
       <label id="execPriceLabel">Limit Price (¢)</label>
       <input type="number" id="execPrice" min="1" max="99" step="1" value="50">
     </div>
-
     <div class="modal-total">
       <span class="dim" style="font-size:12.5px;">Total Execution Cost</span>
       <span class="amt mono" id="execTotal">$0.00</span>
     </div>
-
     <div class="shieldwarn" id="shieldWarn">
       🛡 Protocol Halt: this order breaches your Shielded Reserve floor. Reduce size/price or raise Deployable Capital in the Vault.
     </div>
-
     <div class="modal-actions">
       <button class="btn ghost" id="execCancel" style="flex:1;">Cancel</button>
       <button class="btn primary" id="execConfirm" style="flex:1;">Confirm Order</button>
     </div>
   </div>
 </div>
-
 <div class="toast" id="toast"></div>
-
 <script>
 "use strict";
 /* ==========================================================================
@@ -739,9 +692,7 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
    is user-configured in the Vault desk; every authenticated call attaches
    BYOK credentials as headers on that single request only.
    ========================================================================== */
-
 /* ---------------------------- persistent state --------------------------- */
-
 /**
  * SHARED DEFAULT ENDPOINT
  * ------------------------
@@ -763,13 +714,11 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
  * required to paste their own Worker URL in Vault, same as before.
  */
 const DEFAULT_WORKER_URL = "https://cosmic-terminal.cosmictrollgaming.workers.dev";
-
 const LS = {
   get(key, fallback){ try{ const v = localStorage.getItem("cpt:"+key); return v===null? fallback : JSON.parse(v); }catch(e){ return fallback; } },
   set(key, val){ try{ localStorage.setItem("cpt:"+key, JSON.stringify(val)); }catch(e){} },
   del(key){ localStorage.removeItem("cpt:"+key); }
 };
-
 function ensureUserId(){
   let id = LS.get("userId", null);
   if(!id){
@@ -778,7 +727,6 @@ function ensureUserId(){
   }
   return id;
 }
-
 const state = {
   userId: ensureUserId(),
   workerUrl: LS.get("workerUrl", ""), // raw override only; "" means "use shared default"
@@ -796,9 +744,7 @@ const state = {
   pendingOrder: null,
   copilotContext: null,
 };
-
 document.documentElement.style.setProperty("--ui-zoom", state.uiZoom + "%");
-
 /* ------------------------------- utilities -------------------------------- */
 function fmtUsd(n){
   if(n===null||n===undefined||isNaN(n)) return "$0.00";
@@ -818,10 +764,7 @@ function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<
  *  Pair with JSON.parse(arg) on the receiving end (see openExecModal /
  *  askCopilotAbout below). */
 function attrPayload(obj){ return JSON.stringify(JSON.stringify(obj)).replace(/"/g,"&quot;"); }
-
 function effectiveWorkerUrl(){ return (state.workerUrl && state.workerUrl.trim()) || DEFAULT_WORKER_URL; }
-
-
 /* =========================================================================
    HOMEBASE-INSPIRED STATUS BANNER
    Single calm green line when healthy, or clickable amber/red action items
@@ -834,7 +777,6 @@ const hbState = {
   hedgeError: false,
   lastCheckedAt: null
 };
-
 function fmtRelativeTime(ts){
   if(!ts) return "Checking…";
   const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -842,7 +784,6 @@ function fmtRelativeTime(ts){
   const ago = sec < 5 ? "just now" : (sec < 60 ? sec + "s ago" : Math.floor(sec/60) + "m ago");
   return "Last checked " + clock + " (" + ago + ")";
 }
-
 function hbJump(action){
   if(action === "vault"){
     setActiveDesk("vault");
@@ -864,7 +805,6 @@ function hbJump(action){
     loadHedgeMatches();
   }
 }
-
 function renderHomebaseBanner(){
   const banner = document.getElementById("hbStatusBanner");
   const titleEl = document.getElementById("hbStatusTitle");
@@ -872,10 +812,8 @@ function renderHomebaseBanner(){
   const listEl = document.getElementById("hbStatusList");
   const demoEl = document.getElementById("hbDemoNote");
   if(!banner || !titleEl || !metaEl || !listEl) return;
-
   const items = [];
   let hasErr = false;
-
   if(hbState.workerStatus === "local"){
     items.push({ text: "No Worker URL configured — running Local Only. Open Vault to connect.", action: "vault", cls: "" });
   } else if(hbState.workerStatus === "offline"){
@@ -893,7 +831,6 @@ function renderHomebaseBanner(){
   if(hbState.hedgeError && hbState.workerStatus === "ok"){
     items.push({ text: "Cross-Venue Hedge Matcher feed returned stale/empty. Tap to retry.", action: "refresh_hedges", cls: "" });
   }
-
   // Positive-edge Exact Match opportunities (live only, separate from errors)
   const liveExactOpps = (!DEMO_MODE && Array.isArray(state.hedgeMatches))
     ? state.hedgeMatches.filter(m => m.matchTier === "EXACT" && Number(m.netEdgeCents) > 0)
@@ -906,7 +843,6 @@ function renderHomebaseBanner(){
       cls: "hb-opp"
     });
   }
-
   const issueCount = items.filter(i => i.cls !== "hb-opp").length;
   if(issueCount === 0){
     banner.className = "hb-banner ok";
@@ -915,7 +851,6 @@ function renderHomebaseBanner(){
     banner.className = hasErr ? "hb-banner err" : "hb-banner warn";
     titleEl.textContent = "⚠️ " + issueCount + " " + (issueCount === 1 ? "thing needs" : "things need") + " attention";
   }
-
   if(items.length){
     listEl.hidden = false;
     listEl.innerHTML = items.map(it =>
@@ -925,11 +860,9 @@ function renderHomebaseBanner(){
     listEl.hidden = true;
     listEl.innerHTML = "";
   }
-
   if(demoEl) demoEl.hidden = !DEMO_MODE;
   metaEl.textContent = fmtRelativeTime(hbState.lastCheckedAt);
 }
-
 document.addEventListener("click", (e)=>{
   const btn = e.target.closest("[data-hb-action]");
   if(btn) hbJump(btn.dataset.hbAction);
@@ -938,7 +871,6 @@ setInterval(()=>{
   const metaEl = document.getElementById("hbLastChecked");
   if(metaEl && hbState.lastCheckedAt) metaEl.textContent = fmtRelativeTime(hbState.lastCheckedAt);
 }, 15000);
-
 async function probeWorkerHealth(){
   const pill = document.getElementById("edgePill");
   if(!pill) return;
@@ -978,7 +910,6 @@ async function probeWorkerHealth(){
     clearTimeout(timer);
   }
 }
-
 async function api(path, opts={}){
   const base = effectiveWorkerUrl();
   if(!base){ throw new Error("No Worker configured — set your own in the Vault, or ask the app owner to ship a shared default."); }
@@ -989,7 +920,6 @@ async function api(path, opts={}){
   if(!resp.ok && data && data.ok===undefined) data.ok = false;
   return data;
 }
-
 /* ------------------------------ data catalogs ------------------------------ */
 const CRYPTO_PERPS = [
   { sym:"BTC",  name:"Bitcoin",       cg:"bitcoin" },
@@ -1012,7 +942,6 @@ const CRYPTO_PERPS = [
   { sym:"POL",  name:"Polygon",       cg:"polygon-ecosystem-token" },
 ];
 const MARGIN_APR = null; // Fed live by Worker when available
-
 const COMMODITIES = [
   { sym:"XAUUSD", name:"Gold",            unit:"oz",    glyph:"🥇" },
   { sym:"XAGUSD", name:"Silver",          unit:"oz",    glyph:"🥈" },
@@ -1020,7 +949,6 @@ const COMMODITIES = [
   { sym:"RBUSD",  name:"RBOB Gasoline",   unit:"gal",   glyph:"⛽" },
   { sym:"NGUSD",  name:"Natural Gas",     unit:"MMBtu", glyph:"🔥" },
 ];
-
 const KALSHI_15MIN = [
   { series:"KXGOLD15M", label:"Gold 15-Min",     glyph:"🥇", cat:"macro" },
   { series:"KXSLV15M",  label:"Silver 15-Min",   glyph:"🥈", cat:"macro" },
@@ -1031,7 +959,6 @@ const KALSHI_15MIN = [
   { series:"KXXRP15M",  label:"XRP 15-Min",      glyph:"✕",  cat:"macro" },
   { series:"KXDOGE15M", label:"Dogecoin 15-Min", glyph:"Ð",  cat:"macro" },
 ];
-
 /* Hub "Top Sports Picks" and "Esports Desk" are sourced live from the same
    two venues already wired into the Worker (Kalshi + Polymarket), grouped
    by category — Cosmic Terminal deliberately does not scrape or mirror
@@ -1052,7 +979,6 @@ const HUB_ESPORTS_TAGS = [
   { tag:"lol",      label:"LoL",      glyph:"🧙" },
   { tag:"valorant", label:"Valorant", glyph:"🎯" },
 ];
-
 /* ------------------------------ sparkline svg ------------------------------ */
 function sparklineSvg(points, colorVar){
   if(!points || points.length<2){
@@ -1086,7 +1012,6 @@ function synthSeriesFrom(seed, base){
   return pts;
 }
 function seedFromString(s){ let h=0; for(let i=0;i<s.length;i++){ h = (h*31 + s.charCodeAt(i)) & 0x7fffffff; } return h || 1; }
-
 /* ------------------------------ live price feed ----------------------------- */
 async function pollCryptoPrices(){
   const ids = CRYPTO_PERPS.map(c=>c.cg).join(",");
@@ -1112,7 +1037,6 @@ async function pollCryptoPrices(){
   }
   renderKalshiDesk();
 }
-
 /* ------------------------------ desk switching ------------------------------ */
 function setActiveDesk(desk){
   state.activeDesk = desk;
@@ -1131,7 +1055,6 @@ document.querySelector(".tabbar").addEventListener("click", e=>{
   const btn = e.target.closest(".tabbtn"); if(!btn) return;
   setActiveDesk(btn.dataset.desk);
 });
-
 /* ------------------------------ filter/sort/search --------------------------- */
 document.getElementById("filterPills").addEventListener("click", e=>{
   const btn = e.target.closest(".fpill"); if(!btn) return;
@@ -1153,7 +1076,6 @@ document.getElementById("searchInput").addEventListener("input", e=>{
     renderAll();
   }, 120);
 });
-
 function matchesSearch(text){
   if(!state.searchQuery) return true;
   return String(text).toLowerCase().includes(state.searchQuery);
@@ -1169,14 +1091,12 @@ function applySort(items, roiFn, endFn){
   else if(state.activeSort==="ending") copy.sort((a,b)=> endFn(a)-endFn(b));
   return copy;
 }
-
 function renderAll(){
   renderHub();
   renderPoly();
   renderKalshiDesk();
   renderFleet();
 }
-
 /* =========================================================================
    DESK 1 — HUB
    ========================================================================= */
@@ -1184,7 +1104,6 @@ function renderHub(){
   const sportsWrap = document.getElementById("hubSportsCarousel");
   const esportsWrap = document.getElementById("hubEsportsCarousel");
   const macroGrid = document.getElementById("hubMacroGrid");
-
   // Sports: pull matching Polymarket events for each sport tag.
   let sportsCards = [];
   HUB_SPORTS_TAGS.forEach(t=>{
@@ -1194,7 +1113,6 @@ function renderHub(){
   });
   document.getElementById("hubSportsCount").textContent = sportsCards.length + " live";
   sportsWrap.innerHTML = sportsCards.length ? sportsCards.join("") : emptyCardHtml("🎯","No sports slate matches this filter yet — try All, or check back once Polymarket lists more sports events.");
-
   let esportsCards = [];
   HUB_ESPORTS_TAGS.forEach(t=>{
     if(state.activeFilter!=="all" && state.activeFilter!=="esports" && state.activeFilter!==t.tag) return;
@@ -1203,7 +1121,6 @@ function renderHub(){
   });
   document.getElementById("hubEsportsCount").textContent = esportsCards.length + " live";
   esportsWrap.innerHTML = esportsCards.length ? esportsCards.join("") : emptyCardHtml("🎮","No esports events matched — CS2 / Dota 2 / LoL / Valorant slates populate here when Polymarket lists them.");
-
   if(state.activeFilter==="all" || state.activeFilter==="macro"){
     macroGrid.innerHTML = KALSHI_15MIN.map(renderKalshi15CardHtml).join("");
     startCountdownTimers();
@@ -1214,7 +1131,6 @@ function renderHub(){
 function emptyCardHtml(glyph, msg){
   return '<div class="emptystate" style="flex:0 0 100%;"><div class="big">'+glyph+'</div>'+escapeHtml(msg)+'</div>';
 }
-
 /* =========================================================================
    DESK 2 — POLYMARKET
    ========================================================================= */
@@ -1239,7 +1155,6 @@ function polyRoi(ev){
   return ((1-yes)/yes) * 100;
 }
 function polyEndTs(ev){ return ev.endDate ? new Date(ev.endDate).getTime() : Infinity; }
-
 function renderPolyCardHtml(ev, glyphOverride){
   const m = (ev.markets||[])[0] || {};
   let yesPrice = 0.5, noPrice = 0.5;
@@ -1270,7 +1185,6 @@ function timeUntilLabel(ts){
   if(h>0) return h+"h "+m+"m";
   return m+"m";
 }
-
 async function loadPolymarket(){
   const grid = document.getElementById("polyGrid");
   try{
@@ -1296,7 +1210,6 @@ function renderPoly(){
   document.getElementById("polyCount").textContent = evs.length + " markets";
   grid.innerHTML = evs.length ? evs.map(ev=>renderPolyCardHtml(ev)).join("") : emptyCardHtml("🟣","No Polymarket events match the current filter/search.");
 }
-
 /* =========================================================================
    DESK 3 — KALSHI (15-min, crypto perps, commodities)
    ========================================================================= */
@@ -1311,7 +1224,6 @@ async function loadKalshi15(){
     // silent — cards render with placeholders and a retry happens on next poll
   }
 }
-
 function nextQuarterHourCloseMs(){
   const now = new Date();
   const ms = now.getTime();
@@ -1354,7 +1266,6 @@ function startCountdownTimers(){
   });
 }
 setInterval(()=>{ if(state.activeDesk==="kalshi" || state.activeDesk==="hub") startCountdownTimers(); }, 1000);
-
 function renderCryptoCardHtml(c){
   const d = state.cryptoPrices[c.sym] || {};
   const price = d.price!=null ? "$"+Number(d.price).toLocaleString(undefined,{maximumFractionDigits: d.price<10?4:2}) : "—";
@@ -1391,14 +1302,12 @@ function renderCommodityCardHtml(c){
     + '<p class="hint" style="margin:0;">Illustrative price path pending a live commodities feed — wire a data vendor of your choice into the Worker&#39;s /api once you have one.</p>'
     + '</div>';
 }
-
 function renderKalshiDesk(){
   document.getElementById("kalshi15Grid").innerHTML = KALSHI_15MIN.filter(k=> matchesSearch(k.label)).map(renderKalshi15CardHtml).join("");
   document.getElementById("cryptoPerpGrid").innerHTML = CRYPTO_PERPS.filter(c=> matchesSearch(c.sym+" "+c.name)).map(renderCryptoCardHtml).join("");
   document.getElementById("commodityGrid").innerHTML = COMMODITIES.filter(c=> matchesSearch(c.name)).map(renderCommodityCardHtml).join("");
   startCountdownTimers();
 }
-
 /* =========================================================================
    DESK 4 — FLEET
    ========================================================================= */
@@ -1421,7 +1330,6 @@ async function ingestSlip(){
   }catch(e){ toast("Ingest failed: "+e.message); }
 }
 document.getElementById("ingestBtn").addEventListener("click", ingestSlip);
-
 async function loadFleet(){
   try{
     const data = await api("/api/fleet/pull", { headers:{ "X-COSMIC-USER": state.userId } });
@@ -1455,7 +1363,6 @@ function renderFleetCardHtml(t){
     + '<div class="cbtnrow"><button class="btn ghost" onclick="settleSlip(\''+t.id+'\')">Clear Slip</button></div>'
     + '</div>';
 }
-
 /* =========================================================================
    PREVIEW SAMPLE SLATE — NON-DESTRUCTIVE READ-ONLY DEMO MODE
    Never writes to localStorage or sends API calls. Shows realistic sample
@@ -1465,26 +1372,21 @@ let DEMO_MODE = false;
 const SAMPLE_BANKROLL = 1000;
 const SAMPLE_RESERVE_25 = Math.round(SAMPLE_BANKROLL * 0.25);
 const SAMPLE_DEPLOY_75 = SAMPLE_BANKROLL - SAMPLE_RESERVE_25;
-
 const SAMPLE_SLATE = [
   { id:"demo-1", venue:"Kalshi", title:"KXBTC15M > $96,400", cpt:84, edge:"+4.2%", note:"High book depth · inside 5c–95c band" },
   { id:"demo-2", venue:"polymarket.us", title:"Fed Hold Next Meeting", cpt:78, edge:"+3.1%", note:"CFTC-regulated contract · tight spread" },
   { id:"demo-3", venue:"Kalshi", title:"KXGOLD15M > $2,665", cpt:71, edge:"+1.8%", note:"Macro barbell sleeve · monitor slippage" }
 ];
-
 const SAMPLE_FLEET = [
   { id:"demo_slip_1", book:"draftkings", status:"active", odds:420, stake:25, payout:130, zeroPath:false,
     legs:["KC Chiefs -3.5 (Live)", "Game Total Over 47.5 (Live)", "P. Mahomes 2+ Pass TDs (Live)"],
     cptNote:"CPT 76/100 · correlated NFL script · 0 eliminated" }
 ];
-
-
 /* =========================================================================
    CROSS-VENUE HEDGE MATCHER (Poly vs. Kalshi Shared Cards)
    ========================================================================= */
 state.hedgeMatches = [];
 state.hedgeFilter = "all";
-
 const SAMPLE_HEDGES = [
   {
     id: "sample-h1",
@@ -1532,7 +1434,6 @@ const SAMPLE_HEDGES = [
     resolutionNote: "Check rules carefully — line differs ($96,400 vs $96,000); settlement window creates gap risk."
   }
 ];
-
 function computeHedgeSplit(pair, rawBudget){
   const totalBankroll = DEMO_MODE
     ? SAMPLE_BANKROLL
@@ -1550,7 +1451,6 @@ function computeHedgeSplit(pair, rawBudget){
   const estNet = estPayout - (yesStake + noStake) - estFees;
   return { max75, reserve25, capped, contracts, yesStake, noStake, estFees, estNet, breached: max75 > 0 && requested > max75 };
 }
-
 function updateHedgeSplitUI(inputEl){
   const id = inputEl.dataset.hedgeSplit;
   const list = DEMO_MODE ? SAMPLE_HEDGES : state.hedgeMatches;
@@ -1565,7 +1465,6 @@ function updateHedgeSplitUI(inputEl){
     + '<span class="'+netCls+'">Net <b>'+(s.estNet>=0?"+":"")+fmtUsd(s.estNet)+'</b></span>'
     + (s.breached ? '<div class="warn" style="width:100%;">75/25 cap applied: max '+fmtUsd(s.max75)+' deployable ('+fmtUsd(s.reserve25)+' permanent shield).</div>' : '');
 }
-
 function renderHedgeCardHtml(p){
   const isExact = p.matchTier === "EXACT";
   const badgeCls = isExact ? "exact" : "similar";
@@ -1600,7 +1499,6 @@ function renderHedgeCardHtml(p){
     + '<div class="hedge-note">'+escapeHtml(p.resolutionNote)+'</div>'
     + '</div>';
 }
-
 function renderHedgeMatches(){
   const grid = document.getElementById("hedgeGrid");
   const cnt = document.getElementById("hedgeCount");
@@ -1618,7 +1516,6 @@ function renderHedgeMatches(){
   }
   grid.innerHTML = filtered.map(renderHedgeCardHtml).join("");
 }
-
 async function loadHedgeMatches(){
   if(DEMO_MODE){ renderHedgeMatches(); return; }
   try{
@@ -1637,7 +1534,6 @@ async function loadHedgeMatches(){
   renderHedgeMatches();
   renderHomebaseBanner();
 }
-
 document.addEventListener("input", (e)=>{
   if(e.target && e.target.dataset && e.target.dataset.hedgeSplit){
     updateHedgeSplitUI(e.target);
@@ -1650,7 +1546,6 @@ document.addEventListener("click", (e)=>{
   document.querySelectorAll("[data-hedge-filter]").forEach(b => b.classList.toggle("active", b === fbtn));
   renderHedgeMatches();
 });
-
 function renderSampleHubCards(){
   const el = document.getElementById("hubSportsCarousel");
   const cnt = document.getElementById("hubSportsCount");
@@ -1666,15 +1561,15 @@ function renderSampleHubCards(){
     + '</div>'
   ).join("");
 }
-
 function applyDemoMode(on){
   DEMO_MODE = !!on;
   ["demoBannerHub", "demoBannerFleet"].forEach(id => {
     const b = document.getElementById(id);
-    if(b) b.hidden = !DEMO_MODE;
+    if(b) b.hidden = true; // consolidated into #hbStatusBanner -> #hbDemoNote
   });
   document.querySelectorAll("[data-toggle-demo]").forEach(btn => {
-    btn.textContent = DEMO_MODE ? "Exit Sample Slate" : "Preview Sample Slate";
+    btn.hidden = DEMO_MODE;
+    btn.textContent = "Preview Sample Slate";
   });
   if(DEMO_MODE){
     renderSampleHubCards();
@@ -1690,12 +1585,10 @@ function applyDemoMode(on){
     toast("Exited Sample Slate preview.");
   }
 }
-
 document.addEventListener("click", (e)=>{
   if(e.target.closest("[data-toggle-demo]")){ applyDemoMode(!DEMO_MODE); }
   else if(e.target.closest("[data-exit-demo]")){ applyDemoMode(false); }
 });
-
 function renderFleet(){
   const grid = document.getElementById("fleetGrid");
   const source = DEMO_MODE ? SAMPLE_FLEET : state.fleetTickets;
@@ -1703,7 +1596,6 @@ function renderFleet(){
   document.getElementById("fleetCount").textContent = tickets.length + " slips";
   grid.innerHTML = tickets.length ? tickets.map(renderFleetCardHtml).join("") : '<div class="emptystate"><div class="big">🏈</div>No slips yet — paste one above, or share a bet slip into this app from your phone\'s share sheet.</div>';
 }
-
 /* ------------------------------ share-target ingestion ----------------------------- */
 (function handleShareTarget(){
   const params = new URLSearchParams(location.search);
@@ -1715,7 +1607,6 @@ function renderFleet(){
     toast("Shared slip loaded — review and tap Ingest Slip.");
   }
 })();
-
 /* =========================================================================
    DESK 5 — VAULT
    ========================================================================= */
@@ -1830,7 +1721,6 @@ document.getElementById("purgeBtn").addEventListener("click", ()=>{
   toast("Local vault purged. Reloading…");
   setTimeout(()=>location.reload(), 900);
 });
-
 async function loadBalances(){
   if(!effectiveWorkerUrl()) return;
   if(state.vault.polyKey && state.vault.polySecret && state.vault.polyPassphrase){
@@ -1856,7 +1746,6 @@ async function loadBalances(){
   LS.set("balances", state.balances);
   renderVaultFromState();
 }
-
 /* =========================================================================
    EXECUTION MODAL + 75/25 CAPITAL SHIELD
    ========================================================================= */
@@ -1888,7 +1777,6 @@ document.getElementById("execSideYes").addEventListener("click", ()=>{ execCtx.s
 document.getElementById("execSideNo").addEventListener("click", ()=>{ execCtx.side="NO"; updateSideButtons(); updateExecTotal(); });
 document.getElementById("execQty").addEventListener("input", updateExecTotal);
 document.getElementById("execPrice").addEventListener("input", updateExecTotal);
-
 function deployableCapital(){
   const total = (state.balances.poly||0) + (state.balances.kalshi||0);
   return Math.max(0, total - state.shieldedReserve);
@@ -1908,7 +1796,6 @@ function closeExecModal(){ document.getElementById("execOverlay").classList.remo
 document.getElementById("execClose").addEventListener("click", closeExecModal);
 document.getElementById("execCancel").addEventListener("click", closeExecModal);
 document.getElementById("execOverlay").addEventListener("click", e=>{ if(e.target.id==="execOverlay") closeExecModal(); });
-
 document.getElementById("execConfirm").addEventListener("click", async ()=>{
   if(DEMO_MODE){ toast("Read-only Sample Slate — exit preview to place real orders."); return; }
   if(!execCtx) return;
@@ -1919,7 +1806,6 @@ document.getElementById("execConfirm").addEventListener("click", async ()=>{
   }
   const qty = parseFloat(document.getElementById("execQty").value)||0;
   const price = parseFloat(document.getElementById("execPrice").value)||0;
-
   if(execCtx.kind === "kalshi"){
     if(!state.vault.kalshiKeyId || !state.vault.kalshiPem){ toast("Add Kalshi BYOK credentials in the Vault first."); return; }
     try{
@@ -1939,7 +1825,6 @@ document.getElementById("execConfirm").addEventListener("click", async ()=>{
   }
   closeExecModal();
 });
-
 /* =========================================================================
    QUANT COPILOT (Gemini relay) — spread/fee analysis only
    ========================================================================= */
@@ -1982,7 +1867,6 @@ document.getElementById("copilotAskBtn").addEventListener("click", async ()=>{
   }catch(e){ body.textContent = "Copilot unreachable: "+e.message; }
   document.getElementById("copilotAsk").value = "";
 });
-
 /* =========================================================================
    REFRESH / POLLING / BOOT
    ========================================================================= */
@@ -1996,7 +1880,6 @@ async function refreshEverything(){
   toast("Desks refreshed.");
 }
 document.getElementById("refreshBtn").addEventListener("click", refreshEverything);
-
 function boot(){
   renderVaultFromState();
   renderAll();
@@ -2007,12 +1890,10 @@ function boot(){
   loadPolymarket();
   loadFleet();
   loadBalances();
-
   setInterval(pollCryptoPrices, 30000);
   setInterval(loadKalshi15, 20000);
   setInterval(loadFleet, 45000);
   setInterval(loadBalances, 60000);
-
   if("serviceWorker" in navigator){
     const swCode = "self.addEventListener('fetch',()=>{});"; // pass-through: no offline caching promised, PWA installability only
     try{
@@ -2025,3 +1906,4 @@ boot();
 </script>
 </body>
 </html>
+Displaying index.html.

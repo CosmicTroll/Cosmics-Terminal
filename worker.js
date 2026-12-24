@@ -171,6 +171,21 @@ const FIFTEEN_MIN_SERIES = [
   "KXDOGE15M",
 ];
 
+function parseKalshiCents(dollarVal, legacyCents, allowBounds = false) {
+  if (dollarVal !== undefined && dollarVal !== null && dollarVal !== "") {
+    const n = parseFloat(dollarVal);
+    if (Number.isFinite(n)) {
+      const valid = allowBounds ? (n >= 0 && n <= 1) : (n > 0 && n < 1);
+      if (valid) return Math.round(n * 100);
+    }
+  }
+  if (typeof legacyCents === "number" && Number.isFinite(legacyCents)) {
+    const valid = allowBounds ? (legacyCents >= 0 && legacyCents <= 100) : (legacyCents > 0 && legacyCents < 100);
+    if (valid) return Math.round(legacyCents);
+  }
+  return null;
+}
+
 async function handleKalshi15MinLive(env) {
   const base = env.KALSHI_API_BASE;
   const results = {};
@@ -196,21 +211,27 @@ async function handleKalshi15MinLive(env) {
           `${base}/markets/${active.ticker}/orderbook`,
           { headers: { Accept: "application/json" } }
         );
-        const book = bookResp.ok ? await bookResp.json() : { orderbook: null };
+        const book = bookResp.ok ? await bookResp.json() : { orderbook: null, orderbook_fp: null };
+        const parsedVol = typeof active.volume === "number"
+          ? active.volume
+          : (active.volume_fp != null && active.volume_fp !== "" ? parseFloat(active.volume_fp) : null);
+        const parsedOi = typeof active.open_interest === "number"
+          ? active.open_interest
+          : (active.open_interest_fp != null && active.open_interest_fp !== "" ? parseFloat(active.open_interest_fp) : null);
         results[series] = {
           ok: true,
           ticker: active.ticker,
           title: active.title,
           subtitle: active.subtitle || active.yes_sub_title || "",
           close_time: active.close_time,
-          yes_bid: active.yes_bid,
-          yes_ask: active.yes_ask,
-          no_bid: active.no_bid,
-          no_ask: active.no_ask,
-          last_price: active.last_price,
-          volume: active.volume,
-          open_interest: active.open_interest,
-          orderbook: book.orderbook || null,
+          yes_bid: parseKalshiCents(active.yes_bid_dollars, active.yes_bid),
+          yes_ask: parseKalshiCents(active.yes_ask_dollars, active.yes_ask),
+          no_bid: parseKalshiCents(active.no_bid_dollars, active.no_bid),
+          no_ask: parseKalshiCents(active.no_ask_dollars, active.no_ask),
+          last_price: parseKalshiCents(active.last_price_dollars, active.last_price, true),
+          volume: Number.isFinite(parsedVol) ? parsedVol : null,
+          open_interest: Number.isFinite(parsedOi) ? parsedOi : null,
+          orderbook: book.orderbook || book.orderbook_fp || null,
         };
       } catch (err) {
         results[series] = { ok: false, error: String(err) };
@@ -1139,8 +1160,8 @@ async function handleHedgeMatches(env, url) {
     for (const m of Array.isArray(kData.markets) ? kData.markets : []) {
       const title = `${m.title || ""} ${m.subtitle || ""}`.trim();
       const { marketType, line } = extractMarketTypeAndLine(title);
-      const yesAsk = typeof m.yes_ask === "number" && m.yes_ask > 0 && m.yes_ask < 100 ? m.yes_ask : null;
-      const noAsk = typeof m.no_ask === "number" && m.no_ask > 0 && m.no_ask < 100 ? m.no_ask : null;
+      const yesAsk = parseKalshiCents(m.yes_ask_dollars, m.yes_ask);
+      const noAsk = parseKalshiCents(m.no_ask_dollars, m.no_ask);
       if (yesAsk == null && noAsk == null) continue;
       kalshiNorm.push({
         id: m.ticker || m.event_ticker || title.slice(0, 24),

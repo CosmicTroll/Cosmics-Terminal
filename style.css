@@ -421,3 +421,39 @@ input:focus, select:focus {
   font-size: 12px; color: #ffb703;
 }
 .demo-bar[hidden] { display: none; }
+
+
+/* ---------- cross-venue hedge matcher ---------- */
+.hedge-filters{ display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+.hedge-card{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:13px;
+  display:flex; flex-direction:column; gap:9px; min-width:0;
+}
+.hedge-card.exact{ border-color:rgba(0,230,118,0.4); }
+.hedge-card.similar{ border-color:rgba(255,183,3,0.38); }
+.hedge-badge{
+  display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700;
+  border-radius:999px; padding:2px 8px; white-space:nowrap;
+}
+.hedge-badge.exact{ color:var(--green); border:1px solid var(--green-dim); background:rgba(0,230,118,0.1); }
+.hedge-badge.similar{ color:var(--amber); border:1px solid var(--amber-dim); background:rgba(255,183,3,0.1); }
+.hedge-legs{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.hedge-leg{
+  background:var(--surface); border:1px solid var(--line-soft); border-radius:8px; padding:8px 10px;
+  display:flex; flex-direction:column; gap:2px; min-width:0;
+}
+.hedge-leg .side{ font-size:10.5px; font-weight:700; color:var(--ink-faint); }
+.hedge-leg.yes .side{ color:var(--green); }
+.hedge-leg.no .side{ color:var(--red); }
+.hedge-leg .venue{ font-size:12px; font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hedge-leg .ask{ font-family:var(--mono); font-size:15px; font-weight:700; }
+.hedge-split{
+  background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  display:flex; flex-direction:column; gap:6px; font-size:11.5px;
+}
+.hedge-split .srow{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.hedge-split input[type=number]{
+  width:90px; background:var(--card); border:1px solid var(--line); border-radius:6px;
+  color:var(--ink); font-family:var(--mono); font-size:12px; padding:4px 7px;
+}
+.hedge-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; }

@@ -107,6 +107,41 @@ header.topbar{
   cursor:pointer; white-space:nowrap;
 }
 .demo-toggle-btn:hover{ background:rgba(0,242,254,0.16); }
+/* ---------- cross-venue hedge matcher ---------- */
+.hedge-filters{ display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px; }
+.hedge-card{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:13px;
+  display:flex; flex-direction:column; gap:9px; min-width:0;
+}
+.hedge-card.exact{ border-color:rgba(0,230,118,0.4); }
+.hedge-card.similar{ border-color:rgba(255,183,3,0.38); }
+.hedge-badge{
+  display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700;
+  border-radius:999px; padding:2px 8px; white-space:nowrap;
+}
+.hedge-badge.exact{ color:var(--green); border:1px solid var(--green-dim); background:rgba(0,230,118,0.1); }
+.hedge-badge.similar{ color:var(--amber); border:1px solid var(--amber-dim); background:rgba(255,183,3,0.1); }
+.hedge-legs{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.hedge-leg{
+  background:var(--surface); border:1px solid var(--line-soft); border-radius:8px; padding:8px 10px;
+  display:flex; flex-direction:column; gap:2px; min-width:0;
+}
+.hedge-leg .side{ font-size:10.5px; font-weight:700; color:var(--ink-faint); }
+.hedge-leg.yes .side{ color:var(--green); }
+.hedge-leg.no .side{ color:var(--red); }
+.hedge-leg .venue{ font-size:12px; font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hedge-leg .ask{ font-family:var(--mono); font-size:15px; font-weight:700; }
+.hedge-split{
+  background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  display:flex; flex-direction:column; gap:6px; font-size:11.5px;
+}
+.hedge-split .srow{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.hedge-split input[type=number]{
+  width:90px; background:var(--card); border:1px solid var(--line); border-radius:6px;
+  color:var(--ink); font-family:var(--mono); font-size:12px; padding:4px 7px;
+}
+.hedge-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; }
+
 @keyframes pulse{ 0%,100%{ opacity:1;} 50%{ opacity:0.35;} }
 .iconbtn{
   width:34px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--surface);
@@ -406,6 +441,18 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
       <h2>Sample Walkthrough</h2>
       <button class="demo-toggle-btn" id="demoToggleBtnHub" type="button" data-toggle-demo="1">Preview Sample Slate</button>
     </div>
+
+    <div class="deskhead">
+      <h2>Poly vs. Kalshi Hedge Matcher</h2>
+      <span class="count" id="hedgeCount">0 pairs</span>
+    </div>
+    <div class="hedge-filters" id="hedgeFilters">
+      <button class="fpill active" type="button" data-hedge-filter="all">All</button>
+      <button class="fpill" type="button" data-hedge-filter="EXACT">Exact Match</button>
+      <button class="fpill" type="button" data-hedge-filter="SIMILAR">Similar (Check Rules)</button>
+    </div>
+    <div class="grid wide" id="hedgeGrid"></div>
+
     <div class="deskhead"><h2>Top Sports Picks</h2><span class="count" id="hubSportsCount">—</span></div>
     <div class="carousel" id="hubSportsCarousel"></div>
 
@@ -663,7 +710,7 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
  * Leave this empty to ship with no default — visitors will then be
  * required to paste their own Worker URL in Vault, same as before.
  */
-const DEFAULT_WORKER_URL = ""; // e.g. "https://cosmic-terminal.yoursubdomain.workers.dev"
+const DEFAULT_WORKER_URL = "https://cosmic-terminal.cosmictrollgaming.workers.dev";
 
 const LS = {
   get(key, fallback){ try{ const v = localStorage.getItem("cpt:"+key); return v===null? fallback : JSON.parse(v); }catch(e){ return fallback; } },
@@ -1248,6 +1295,173 @@ const SAMPLE_FLEET = [
     cptNote:"CPT 76/100 · correlated NFL script · 0 eliminated" }
 ];
 
+
+/* =========================================================================
+   CROSS-VENUE HEDGE MATCHER (Poly vs. Kalshi Shared Cards)
+   ========================================================================= */
+state.hedgeMatches = [];
+state.hedgeFilter = "all";
+
+const SAMPLE_HEDGES = [
+  {
+    id: "sample-h1",
+    matchTier: "EXACT",
+    sample: true,
+    category: "sports",
+    title: "Chiefs vs. Bills — Total Under 48.5",
+    dateWindow: "Sample Slate",
+    yesLeg: { venue: "Kalshi", id: "KXNFL-KCBUF-U485", askCents: 52 },
+    noLeg: { venue: "polymarket.us", id: "poly-kcbuf-u485", askCents: 43 },
+    combinedCostCents: 95.0,
+    grossSpreadCents: 5.0,
+    estFeesCents: 2.7,
+    netEdgeCents: 2.3,
+    resolutionNote: "Verify overtime inclusion and official NFL stat feed across Kalshi and polymarket.us."
+  },
+  {
+    id: "sample-h2",
+    matchTier: "EXACT",
+    sample: true,
+    category: "macro",
+    title: "Fed Hold Rates at Next FOMC Meeting",
+    dateWindow: "Sample Slate",
+    yesLeg: { venue: "polymarket.us", id: "poly-fomc-hold", askCents: 61 },
+    noLeg: { venue: "Kalshi", id: "KXFED-HOLD", askCents: 36 },
+    combinedCostCents: 97.0,
+    grossSpreadCents: 3.0,
+    estFeesCents: 2.6,
+    netEdgeCents: 0.4,
+    resolutionNote: "Confirm identical target-range wording and FOMC statement date on both venues."
+  },
+  {
+    id: "sample-h3",
+    matchTier: "SIMILAR",
+    sample: true,
+    category: "crypto",
+    title: "BTC Above $96k vs. $96.4k (Intraday)",
+    dateWindow: "Sample Slate",
+    yesLeg: { venue: "Kalshi", id: "KXBTC15M-96400", askCents: 47 },
+    noLeg: { venue: "polymarket.us", id: "poly-btc-96000", askCents: 48 },
+    combinedCostCents: 95.0,
+    grossSpreadCents: 5.0,
+    estFeesCents: 2.7,
+    netEdgeCents: 2.3,
+    resolutionNote: "Check rules carefully — line differs ($96,400 vs $96,000); settlement window creates gap risk."
+  }
+];
+
+function computeHedgeSplit(pair, rawBudget){
+  const totalBankroll = DEMO_MODE
+    ? SAMPLE_BANKROLL
+    : Math.max(0, (state.balances.poly || 0) + (state.balances.kalshi || 0));
+  const max75 = totalBankroll > 0 ? Math.floor(totalBankroll * 0.75) : 0;
+  const reserve25 = totalBankroll > 0 ? (totalBankroll - max75) : 0;
+  const requested = Math.max(0, Number(rawBudget) || 0);
+  const capped = (max75 > 0) ? Math.min(requested, max75) : requested;
+  const sumAsks = (pair.yesLeg.askCents + pair.noLeg.askCents) || 100;
+  const contracts = capped > 0 ? Math.floor((capped * 100) / sumAsks) : 0;
+  const yesStake = (contracts * pair.yesLeg.askCents) / 100;
+  const noStake = (contracts * pair.noLeg.askCents) / 100;
+  const estFees = (contracts * pair.estFeesCents) / 100;
+  const estPayout = contracts * 1.0;
+  const estNet = estPayout - (yesStake + noStake) - estFees;
+  return { max75, reserve25, capped, contracts, yesStake, noStake, estFees, estNet, breached: max75 > 0 && requested > max75 };
+}
+
+function updateHedgeSplitUI(inputEl){
+  const id = inputEl.dataset.hedgeSplit;
+  const list = DEMO_MODE ? SAMPLE_HEDGES : state.hedgeMatches;
+  const pair = list.find(p => p.id === id);
+  if(!pair) return;
+  const s = computeHedgeSplit(pair, inputEl.value);
+  const box = document.getElementById("splitOut-" + CSS.escape(id));
+  if(!box) return;
+  const netCls = s.estNet >= 0 ? "up" : "down";
+  box.innerHTML =
+    '<span>YES <b>'+fmtUsd(s.yesStake)+'</b> · NO <b>'+fmtUsd(s.noStake)+'</b> ('+s.contracts+' ct)</span>'
+    + '<span class="'+netCls+'">Net <b>'+(s.estNet>=0?"+":"")+fmtUsd(s.estNet)+'</b></span>'
+    + (s.breached ? '<div class="warn" style="width:100%;">75/25 cap applied: max '+fmtUsd(s.max75)+' deployable ('+fmtUsd(s.reserve25)+' permanent shield).</div>' : '');
+}
+
+function renderHedgeCardHtml(p){
+  const isExact = p.matchTier === "EXACT";
+  const badgeCls = isExact ? "exact" : "similar";
+  const badgeLabel = isExact ? "Exact Match" : "Similar · Check Rules";
+  const netCls = p.netEdgeCents >= 0 ? "up" : "down";
+  const defaultBudget = DEMO_MODE ? SAMPLE_DEPLOY_75 : Math.min(100, deployableCapital() || 100);
+  const s = computeHedgeSplit(p, defaultBudget);
+  return '<div class="hedge-card '+badgeCls+'">'
+    + '<div class="crow">'
+    +   '<span class="hedge-badge '+badgeCls+'">'+badgeLabel+'</span>'
+    +   '<span><span class="tag">'+escapeHtml(p.category)+'</span>'+(p.sample ? '<span class="sim-pill">Sample Slate</span>' : '')+'</span>'
+    + '</div>'
+    + '<div style="font-weight:700;font-size:13.5px;line-height:1.3;">'+escapeHtml(p.title)+'</div>'
+    + '<div class="hedge-legs">'
+    +   '<div class="hedge-leg yes"><span class="side">BUY YES</span><span class="venue">'+escapeHtml(p.yesLeg.venue)+'</span><span class="ask">'+p.yesLeg.askCents+'¢</span></div>'
+    +   '<div class="hedge-leg no"><span class="side">BUY NO</span><span class="venue">'+escapeHtml(p.noLeg.venue)+'</span><span class="ask">'+p.noLeg.askCents+'¢</span></div>'
+    + '</div>'
+    + '<div class="cmeta">'
+    +   '<span>Cost <b class="mono">'+p.combinedCostCents.toFixed(1)+'¢</b></span>'
+    +   '<span>Gross <b class="mono">'+(p.grossSpreadCents>=0?"+":"")+p.grossSpreadCents.toFixed(1)+'¢</b></span>'
+    +   '<span>Est. Net <b class="mono '+netCls+'">'+(p.netEdgeCents>=0?"+":"")+p.netEdgeCents.toFixed(1)+'¢</b></span>'
+    + '</div>'
+    + '<div class="hedge-split">'
+    +   '<div class="srow"><label for="splitIn-'+escapeHtml(p.id)+'">75/25 Stake ($)</label>'
+    +     '<input id="splitIn-'+escapeHtml(p.id)+'" type="number" min="0" step="5" value="'+defaultBudget+'" data-hedge-split="'+escapeHtml(p.id)+'" />'
+    +   '</div>'
+    +   '<div class="srow mono" id="splitOut-'+escapeHtml(p.id)+'">'
+    +     '<span>YES <b>'+fmtUsd(s.yesStake)+'</b> · NO <b>'+fmtUsd(s.noStake)+'</b> ('+s.contracts+' ct)</span>'
+    +     '<span class="'+(s.estNet>=0?"up":"down")+'">Net <b>'+(s.estNet>=0?"+":"")+fmtUsd(s.estNet)+'</b></span>'
+    +   '</div>'
+    + '</div>'
+    + '<div class="hedge-note">'+escapeHtml(p.resolutionNote)+'</div>'
+    + '</div>';
+}
+
+function renderHedgeMatches(){
+  const grid = document.getElementById("hedgeGrid");
+  const cnt = document.getElementById("hedgeCount");
+  if(!grid) return;
+  const source = DEMO_MODE ? SAMPLE_HEDGES : state.hedgeMatches;
+  const filtered = state.hedgeFilter === "all"
+    ? source
+    : source.filter(p => p.matchTier === state.hedgeFilter);
+  if(cnt) cnt.textContent = filtered.length + (filtered.length === 1 ? " pair" : " pairs") + (DEMO_MODE ? " (sample)" : "");
+  if(!filtered.length){
+    grid.innerHTML = emptyCardHtml("⇄", DEMO_MODE
+      ? "No sample pairs match this filter."
+      : "No live cross-venue matches yet — tap Preview Sample Slate above to see the Hedge Matcher in action.");
+    return;
+  }
+  grid.innerHTML = filtered.map(renderHedgeCardHtml).join("");
+}
+
+async function loadHedgeMatches(){
+  if(DEMO_MODE){ renderHedgeMatches(); return; }
+  try{
+    const data = await api("/api/hedge/matches?limit=18");
+    if(data && data.ok && Array.isArray(data.matches)){
+      state.hedgeMatches = data.matches;
+    }
+  }catch(_){
+    state.hedgeMatches = [];
+  }
+  renderHedgeMatches();
+}
+
+document.addEventListener("input", (e)=>{
+  if(e.target && e.target.dataset && e.target.dataset.hedgeSplit){
+    updateHedgeSplitUI(e.target);
+  }
+});
+document.addEventListener("click", (e)=>{
+  const fbtn = e.target.closest("[data-hedge-filter]");
+  if(!fbtn) return;
+  state.hedgeFilter = fbtn.dataset.hedgeFilter;
+  document.querySelectorAll("[data-hedge-filter]").forEach(b => b.classList.toggle("active", b === fbtn));
+  renderHedgeMatches();
+});
+
 function renderSampleHubCards(){
   const el = document.getElementById("hubSportsCarousel");
   const cnt = document.getElementById("hubSportsCount");
@@ -1275,10 +1489,12 @@ function applyDemoMode(on){
   });
   if(DEMO_MODE){
     renderSampleHubCards();
+    renderHedgeMatches();
     renderFleet();
     toast("Sample slate active — read-only ($750 deployable / $250 shielded).");
   } else {
     renderHub();
+    renderHedgeMatches();
     renderFleet();
     toast("Exited Sample Slate preview.");
   }
@@ -1581,6 +1797,7 @@ document.getElementById("copilotAskBtn").addEventListener("click", async ()=>{
    ========================================================================= */
 async function refreshEverything(){
   probeWorkerHealth();
+  loadHedgeMatches();
   const btn = document.getElementById("refreshBtn");
   btn.classList.add("spinning");
   await Promise.allSettled([loadPolymarket(), loadKalshi15(), loadFleet(), loadBalances(), pollCryptoPrices()]);

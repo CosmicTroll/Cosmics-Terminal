@@ -942,6 +942,264 @@ async function runSentinelSweep(env) {
   return { ok: true, checked };
 }
 
+
+// ----------------------------------------------------------------------------
+// ROUTE: GET /api/hedge/matches
+// Cross-Venue Hedge Matcher (Kalshi vs. Polymarket US).
+// Normalizes markets by (category, sorted entities, date window, market type
+// and numeric line) so unrelated games or spreads never pair accidentally.
+// ----------------------------------------------------------------------------
+
+const HEDGE_STOPWORDS = new Set([
+  "the", "and", "for", "will", "win", "over", "under", "total", "points", "runs",
+  "yes", "no", "game", "match", "vs", "at", "in", "on", "of", "to", "by", "be",
+  "a", "an", "is", "are", "next", "above", "below", "hits", "hit", "before",
+  "after", "during", "first", "ml", "moneyline", "spread", "line", "series",
+]);
+
+function normalizeEntityTokens(text) {
+  const cleaned = String(text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const tokens = cleaned
+    .split(" ")
+    .filter((t) => t.length >= 3 && !HEDGE_STOPWORDS.has(t) && !/^\d+$/.test(t));
+  return [...new Set(tokens)].sort();
+}
+
+function inferHedgeCategory(text) {
+  const t = String(text || "").toLowerCase();
+  if (/(cs2|dota|valorant|lol|league of legends|esports|bo3|bo5)/.test(t)) return "esports";
+  if (/(mlb|nfl|nba|nhl|ncaa|ufc|tennis|soccer|baseball|football|basketball|pitcher|touchdown|runs|goals)/.test(t)) return "sports";
+  if (/(btc|bitcoin|eth|ethereum|sol|solana|xrp|doge|pol|polygon|crypto)/.test(t)) return "crypto";
+  if (/(fed|fomc|cpi|inflation|rate cut|rate hold|gdp|jobs|payroll|tariff|election|senate|house|president)/.test(t)) return "macro";
+  return "other";
+}
+
+function extractMarketTypeAndLine(title) {
+  const s = String(title || "").toLowerCase();
+  let m = s.match(/\b(over|o)\s*\$?([\d,]+(?:\.\d+)?)/i);
+  if (m) return { marketType: "total_over", line: parseFloat(m[2].replace(/,/g, "")) };
+  m = s.match(/\b(under|u)\s*\$?([\d,]+(?:\.\d+)?)/i);
+  if (m) return { marketType: "total_under", line: parseFloat(m[2].replace(/,/g, "")) };
+  m = s.match(/\b([+-]\d+(?:\.\d+)?)\b/);
+  if (m && /(spread|cover|handicap|pts|points|runs)/i.test(s)) {
+    return { marketType: "spread", line: parseFloat(m[1]) };
+  }
+  m = s.match(/\b(?:above|below|exceed|reach|>|<)\s*\$?([\d,]+(?:\.\d+)?)(k)?/i);
+  if (m) {
+    const val = parseFloat(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1);
+    const dir = /(below|<)/i.test(m[0]) ? "threshold_below" : "threshold_above";
+    return { marketType: dir, line: val };
+  }
+  if (/(moneyline|\bml\b|\bto win\b|\bwin\b)/i.test(s)) {
+    return { marketType: "moneyline", line: null };
+  }
+  return { marketType: "binary_event", line: null };
+}
+
+function hedgeDateWindowKey(isoStr) {
+  if (!isoStr) return null;
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
+}
+
+function dayDiff(a, b) {
+  if (!a || !b) return 999;
+  const ms = Math.abs(Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z"));
+  return Math.round(ms / 86400000);
+}
+
+/** Conservative Kalshi taker fee estimate (ceil of 0.07 * P * (1-P), min 1c). */
+function kalshiFeeEstimateCents(priceCents) {
+  const p = Math.max(0.01, Math.min(0.99, priceCents / 100));
+  return Math.max(1, Math.ceil(0.07 * p * (1 - p) * 100));
+}
+
+function polyFeeEstimateCents() {
+  // Conservative 1c per-contract friction buffer for CFTC-regulated venue modeling.
+  return 1;
+}
+
+function evaluateHedgePair(k, p) {
+  if (k.category !== p.category || k.category === "other") return null;
+  const dDiff = dayDiff(k.dateKey, p.dateKey);
+  if (dDiff > 2) return null;
+
+  const setK = new Set(k.tokens);
+  const shared = p.tokens.filter((t) => setK.has(t));
+  const unionSize = new Set([...k.tokens, ...p.tokens]).size || 1;
+  const jaccard = shared.length / unionSize;
+
+  if (shared.length < 2 && jaccard < 0.34) return null;
+
+  const sameType = k.marketType === p.marketType;
+  const sameLine = (k.line === null && p.line === null) ||
+    (k.line !== null && p.line !== null && Math.abs(k.line - p.line) < 0.001);
+
+  const isExact = sameType && sameLine && dDiff <= 1 && (shared.length >= 2 || jaccard >= 0.5);
+  const matchTier = isExact ? "EXACT" : "SIMILAR";
+
+  // Evaluate both directional hedge structures (lower combined ask wins)
+  const candidates = [];
+  if (k.yesAsk != null && p.noAsk != null) {
+    candidates.push({
+      yesVenue: "Kalshi",
+      yesTicker: k.id,
+      yesAsk: k.yesAsk,
+      noVenue: "polymarket.us",
+      noTicker: p.id,
+      noAsk: p.noAsk,
+      estFeesCents: kalshiFeeEstimateCents(k.yesAsk) + polyFeeEstimateCents(p.noAsk),
+    });
+  }
+  if (p.yesAsk != null && k.noAsk != null) {
+    candidates.push({
+      yesVenue: "polymarket.us",
+      yesTicker: p.id,
+      yesAsk: p.yesAsk,
+      noVenue: "Kalshi",
+      noTicker: k.id,
+      noAsk: k.noAsk,
+      estFeesCents: polyFeeEstimateCents(p.yesAsk) + kalshiFeeEstimateCents(k.noAsk),
+    });
+  }
+  if (!candidates.length) return null;
+
+  candidates.sort((a, b) => (a.yesAsk + a.noAsk + a.estFeesCents) - (b.yesAsk + b.noAsk + b.estFeesCents));
+  const best = candidates[0];
+  const combinedCostCents = Number((best.yesAsk + best.noAsk).toFixed(1));
+  const grossSpreadCents = Number((100 - combinedCostCents).toFixed(1));
+  const netEdgeCents = Number((grossSpreadCents - best.estFeesCents).toFixed(1));
+
+  const reasons = [];
+  if (!sameType) reasons.push(`type differs (${k.marketType} vs ${p.marketType})`);
+  if (!sameLine) reasons.push(`line differs (${k.line ?? "none"} vs ${p.line ?? "none"})`);
+  if (dDiff > 1) reasons.push(`date window ${dDiff}d apart`);
+
+  return {
+    id: `${k.id}__${p.id}`,
+    matchTier,
+    category: k.category,
+    title: k.title,
+    counterpartyTitle: p.title,
+    dateWindow: k.dateKey || p.dateKey || null,
+    sharedTokens: shared.slice(0, 6),
+    yesLeg: { venue: best.yesVenue, id: best.yesTicker, askCents: best.yesAsk },
+    noLeg: { venue: best.noVenue, id: best.noTicker, askCents: best.noAsk },
+    combinedCostCents,
+    grossSpreadCents,
+    estFeesCents: best.estFeesCents,
+    netEdgeCents,
+    resolutionNote: isExact
+      ? "Verify settlement source, overtime rules, and exact cutoff time across Kalshi and polymarket.us."
+      : `Check rules carefully — ${reasons.join("; ") || "wording may differ across venues"}.`,
+  };
+}
+
+async function handleHedgeMatches(env, url) {
+  const minEdge = parseFloat(url.searchParams.get("minEdge") || "-15");
+  const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "20", 10)));
+  const warnings = [];
+
+  const [kRes, pRes] = await Promise.allSettled([
+    fetch(`${env.KALSHI_API_BASE}/markets?status=open&limit=100`, { headers: { Accept: "application/json" } }),
+    fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=60&active=true&closed=false&order=volume24hr&ascending=false`, {
+      headers: { Accept: "application/json" },
+    }),
+  ]);
+
+  const kalshiNorm = [];
+  if (kRes.status === "fulfilled" && kRes.value.ok) {
+    const kData = safeParseJson(await kRes.value.text(), {});
+    for (const m of Array.isArray(kData.markets) ? kData.markets : []) {
+      const title = `${m.title || ""} ${m.subtitle || ""}`.trim();
+      const { marketType, line } = extractMarketTypeAndLine(title);
+      const yesAsk = typeof m.yes_ask === "number" && m.yes_ask > 0 && m.yes_ask < 100 ? m.yes_ask : null;
+      const noAsk = typeof m.no_ask === "number" && m.no_ask > 0 && m.no_ask < 100 ? m.no_ask : null;
+      if (yesAsk == null && noAsk == null) continue;
+      kalshiNorm.push({
+        id: m.ticker || m.event_ticker || title.slice(0, 24),
+        title,
+        category: inferHedgeCategory(title),
+        tokens: normalizeEntityTokens(title),
+        dateKey: hedgeDateWindowKey(m.close_time || m.expiration_time),
+        marketType,
+        line,
+        yesAsk,
+        noAsk,
+      });
+    }
+  } else {
+    warnings.push("Kalshi markets feed unavailable — showing 0 live pairs.");
+  }
+
+  const polyNorm = [];
+  if (pRes.status === "fulfilled" && pRes.value.ok) {
+    const pEvents = safeParseJson(await pRes.value.text(), []);
+    for (const ev of Array.isArray(pEvents) ? pEvents : []) {
+      const evTitle = ev.title || "";
+      const markets = Array.isArray(ev.markets) ? ev.markets : [];
+      for (const m of markets) {
+        const title = `${evTitle} ${m.question || ""}`.trim();
+        const prices = Array.isArray(m.outcomePrices)
+          ? m.outcomePrices
+          : safeParseJson(m.outcomePrices, []);
+        const yesProb = prices.length >= 1 ? parseFloat(prices[0]) : NaN;
+        const noProb = prices.length >= 2 ? parseFloat(prices[1]) : (Number.isFinite(yesProb) ? 1 - yesProb : NaN);
+        const yesAsk = Number.isFinite(yesProb) && yesProb > 0 && yesProb < 1 ? Math.round(yesProb * 100) : null;
+        const noAsk = Number.isFinite(noProb) && noProb > 0 && noProb < 1 ? Math.round(noProb * 100) : null;
+        if (yesAsk == null && noAsk == null) continue;
+        const { marketType, line } = extractMarketTypeAndLine(title);
+        polyNorm.push({
+          id: m.conditionId || m.slug || ev.id || title.slice(0, 24),
+          title,
+          category: inferHedgeCategory(title),
+          tokens: normalizeEntityTokens(title),
+          dateKey: hedgeDateWindowKey(m.endDate || ev.endDate),
+          marketType,
+          line,
+          yesAsk,
+          noAsk,
+        });
+      }
+    }
+  } else {
+    warnings.push("Polymarket markets feed unavailable — showing 0 live pairs.");
+  }
+
+  const matches = [];
+  const seen = new Set();
+  for (const k of kalshiNorm) {
+    for (const p of polyNorm) {
+      const pair = evaluateHedgePair(k, p);
+      if (!pair || pair.netEdgeCents < minEdge || seen.has(pair.id)) continue;
+      seen.add(pair.id);
+      matches.push(pair);
+    }
+  }
+
+  matches.sort((a, b) => {
+    if (a.matchTier !== b.matchTier) return a.matchTier === "EXACT" ? -1 : 1;
+    return b.netEdgeCents - a.netEdgeCents;
+  });
+
+  return json(
+    {
+      ok: true,
+      fetched_at: Date.now(),
+      scanned: { kalshi: kalshiNorm.length, polymarket: polyNorm.length },
+      warnings,
+      matches: matches.slice(0, limit),
+    },
+    200,
+    { "Cache-Control": "public, max-age=15" }
+  );
+}
+
 // ----------------------------------------------------------------------------
 // ROUTER
 // ----------------------------------------------------------------------------
@@ -974,6 +1232,10 @@ export default {
 
       if (path === "/api/polymarket/markets" && request.method === "GET") {
         return await handlePolymarketMarkets(env, url);
+      }
+
+      if (path === "/api/hedge/matches" && request.method === "GET") {
+        return await handleHedgeMatches(env, url);
       }
 
       if (path === "/api/fleet/ingest" && request.method === "POST") {

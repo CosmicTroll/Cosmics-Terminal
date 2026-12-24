@@ -1110,6 +1110,7 @@ function applySort(items, roiFn, endFn){
   return copy;
 }
 function renderAll(){
+  renderHedgeMatches();
   renderHub();
   renderPoly();
   renderKalshiDesk();
@@ -1126,21 +1127,50 @@ function renderHub(){
   let sportsCards = [];
   HUB_SPORTS_TAGS.forEach(t=>{
     if(state.activeFilter!=="all" && state.activeFilter!==t.tag) return;
-    const evs = state.polyEvents.filter(ev => (ev._tagSet||[]).includes(t.tag));
+    const evs = state.polyEvents.filter(ev => (ev._tagSet||[]).includes(t.tag) && matchesSearch((ev.title||"")+" "+(ev.slug||"")+" "+t.label+" "+t.tag));
     evs.slice(0,6).forEach(ev=> sportsCards.push(renderPolyCardHtml(ev, t.glyph)));
   });
   document.getElementById("hubSportsCount").textContent = sportsCards.length + " live";
-  sportsWrap.innerHTML = sportsCards.length ? sportsCards.join("") : emptyCardHtml("🎯","No sports slate matches this filter yet — try All, or check back once Polymarket lists more sports events.");
+  sportsWrap.innerHTML = sportsCards.length
+    ? sportsCards.join("")
+    : emptyCardHtml("🎯", state.searchQuery
+        ? 'No sports events match "'+state.searchQuery+'".'
+        : "No sports slate matches this filter yet — try All, or check back once Polymarket lists more sports events.");
   let esportsCards = [];
+  const seenEsports = new Set();
   HUB_ESPORTS_TAGS.forEach(t=>{
     if(state.activeFilter!=="all" && state.activeFilter!=="esports" && state.activeFilter!==t.tag) return;
-    const evs = state.polyEvents.filter(ev => (ev._tagSet||[]).includes(t.tag));
-    evs.slice(0,6).forEach(ev=> esportsCards.push(renderPolyCardHtml(ev, t.glyph)));
+    const evs = state.polyEvents.filter(ev => (ev._tagSet||[]).includes(t.tag) && matchesSearch((ev.title||"")+" "+(ev.slug||"")+" "+t.label+" "+t.tag));
+    evs.slice(0,6).forEach(ev=>{
+      const key = ev.id || ev.slug || ev.title;
+      if(key && seenEsports.has(key)) return;
+      if(key) seenEsports.add(key);
+      esportsCards.push(renderPolyCardHtml(ev, t.glyph));
+    });
   });
+  // Fallback: catch generic esports-tagged events that didn't match one of the 4 game titles
+  if(state.activeFilter==="all" || state.activeFilter==="esports"){
+    state.polyEvents
+      .filter(ev => (ev._tagSet||[]).some(tg => tg.includes("esport")) && matchesSearch((ev.title||"")+" "+(ev.slug||"")))
+      .slice(0,6)
+      .forEach(ev=>{
+        const key = ev.id || ev.slug || ev.title;
+        if(key && seenEsports.has(key)) return;
+        if(key) seenEsports.add(key);
+        esportsCards.push(renderPolyCardHtml(ev, "🎮"));
+      });
+  }
   document.getElementById("hubEsportsCount").textContent = esportsCards.length + " live";
-  esportsWrap.innerHTML = esportsCards.length ? esportsCards.join("") : emptyCardHtml("🎮","No esports events matched — CS2 / Dota 2 / LoL / Valorant slates populate here when Polymarket lists them.");
+  esportsWrap.innerHTML = esportsCards.length
+    ? esportsCards.join("")
+    : emptyCardHtml("🎮", state.searchQuery
+        ? 'No esports events match "'+state.searchQuery+'".'
+        : "No esports events matched — CS2 / Dota 2 / LoL / Valorant slates populate here when Polymarket lists them.");
   if(state.activeFilter==="all" || state.activeFilter==="macro"){
-    macroGrid.innerHTML = KALSHI_15MIN.map(renderKalshi15CardHtml).join("");
+    const macroItems = KALSHI_15MIN.filter(k => matchesSearch(k.label+" "+(k.ticker||"")+" "+(k.series||"")));
+    macroGrid.innerHTML = macroItems.length
+      ? macroItems.map(renderKalshi15CardHtml).join("")
+      : emptyCardHtml("⏱️", state.searchQuery ? 'No 15-min macro markets match "'+state.searchQuery+'".' : "No macro markets available.");
     startCountdownTimers();
   } else {
     macroGrid.innerHTML = "";
@@ -1157,10 +1187,18 @@ function extractTags(ev){
   const title = (ev.title||"").toLowerCase();
   const set = new Set(raw);
   const guesses = [
-    ["mlb", /mlb|baseball/], ["nfl", /nfl|football/], ["nba", /nba|basketball/],
-    ["nhl", /nhl|hockey/], ["tennis", /tennis|atp|wta/], ["soccer", /soccer|premier league|la liga|uefa|world cup/],
-    ["golf", /golf|pga/], ["cs2", /counter-strike|cs2/], ["dota2", /dota/], ["lol", /league of legends|\blol\b/],
-    ["valorant", /valorant/],
+    ["mlb", /mlb|baseball|world series/],
+    ["nfl", /nfl|football|super bowl|chiefs|bills|bengals|colts|texans|eagles|patriots/],
+    ["nba", /nba|basketball|celtics|trail blazers|hornets|magic|lakers|warriors/],
+    ["nhl", /nhl|hockey|stanley cup|bruins|rangers|maple leafs|oilers|panthers/],
+    ["tennis", /tennis|atp|wta/],
+    ["soccer", /soccer|premier league|la liga|uefa|world cup/],
+    ["golf", /golf|pga/],
+    ["cs2", /counter[- ]strike|cs2|cs:go/],
+    ["dota2", /dota/],
+    ["lol", /league of legends|\blol\b|\blck\b|\blec\b|\blcs\b/],
+    ["valorant", /valorant|\bvct\b/],
+    ["esports", /esports?|rocket league|rainbow six|overwatch|call of duty|\bbo3\b|\bbo5\b/],
   ];
   guesses.forEach(([tag, re])=>{ if(re.test(title)) set.add(tag); });
   return [...set];
@@ -1206,10 +1244,22 @@ function timeUntilLabel(ts){
 async function loadPolymarket(){
   const grid = document.getElementById("polyGrid");
   try{
-    const data = await api("/api/polymarket/markets?limit=60&order=volume24hr");
+    const [topRes, esportsRes] = await Promise.allSettled([
+      api("/api/polymarket/markets?limit=100&order=volume24hr"),
+      api("/api/polymarket/markets?limit=40&tag=esports&order=volume24hr"),
+    ]);
+    if(topRes.status !== "fulfilled") throw topRes.reason;
+    const data = topRes.value;
     if(!data.ok && !Array.isArray(data)){ throw new Error(data.error || "failed to load"); }
-    const events = Array.isArray(data) ? data : (data.events || data.data || []);
-    state.polyEvents = events.map(ev=>{ ev._tagSet = extractTags(ev); return ev; });
+    const mainEvents = Array.isArray(data) ? data : (data.events || data.data || []);
+    const merged = new Map();
+    mainEvents.forEach(ev=>{ const k = ev.id || ev.slug || ev.title; if(k) merged.set(k, ev); });
+    if(esportsRes.status === "fulfilled"){
+      const eData = esportsRes.value;
+      const eList = Array.isArray(eData) ? eData : (eData.events || eData.data || []);
+      eList.forEach(ev=>{ const k = ev.id || ev.slug || ev.title; if(k && !merged.has(k)) merged.set(k, ev); });
+    }
+    state.polyEvents = [...merged.values()].map(ev=>{ ev._tagSet = extractTags(ev); return ev; });
     hbState.polyError = false;
     renderPoly();
     renderHub();
@@ -1540,14 +1590,19 @@ function renderHedgeMatches(){
   const cnt = document.getElementById("hedgeCount");
   if(!grid) return;
   const source = DEMO_MODE ? SAMPLE_HEDGES : state.hedgeMatches;
-  const filtered = state.hedgeFilter === "all"
+  const tierFiltered = state.hedgeFilter === "all"
     ? source
     : source.filter(p => p.matchTier === state.hedgeFilter);
+  const filtered = tierFiltered.filter(p => matchesSearch(
+    [p.title, p.category, p.yesVenue, p.noVenue, p.yesTicker, p.noTicker, p.riskNote].filter(Boolean).join(" ")
+  ));
   if(cnt) cnt.textContent = filtered.length + (filtered.length === 1 ? " pair" : " pairs") + (DEMO_MODE ? " (sample)" : "");
   if(!filtered.length){
-    grid.innerHTML = emptyCardHtml("⇄", DEMO_MODE
-      ? "No sample pairs match this filter."
-      : "No live cross-venue matches yet — tap Preview Sample Slate above to see the Hedge Matcher in action.");
+    grid.innerHTML = emptyCardHtml("⇄", state.searchQuery
+      ? 'No hedge pairs match "'+state.searchQuery+'".'
+      : (DEMO_MODE
+          ? "No sample pairs match this filter."
+          : "No live cross-venue matches yet — tap Preview Sample Slate above to see the Hedge Matcher in action."));
     return;
   }
   grid.innerHTML = filtered.map(renderHedgeCardHtml).join("");

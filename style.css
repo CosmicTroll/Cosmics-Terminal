@@ -457,3 +457,44 @@ input:focus, select:focus {
   color:var(--ink); font-family:var(--mono); font-size:12px; padding:4px 7px;
 }
 .hedge-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; }
+
+
+/* ---------- Homebase-inspired top status banner ---------- */
+.hb-banner{
+  margin:10px 16px 0; padding:12px 15px; border-radius:var(--radius);
+  border:1px solid var(--green-dim); background:rgba(0,230,118,0.08);
+  display:flex; flex-direction:column; gap:5px;
+  transition:background 0.18s ease, border-color 0.18s ease;
+}
+.hb-banner.ok{ border-color:rgba(0,230,118,0.38); background:rgba(0,230,118,0.07); }
+.hb-banner.warn{ border-color:rgba(255,183,3,0.48); background:rgba(255,183,3,0.10); }
+.hb-banner.err{ border-color:rgba(255,51,102,0.52); background:rgba(255,51,102,0.10); }
+.hb-head{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+}
+.hb-title{
+  display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:14.5px; color:var(--ink);
+}
+.hb-banner.ok .hb-title{ color:#7ff7b8; }
+.hb-banner.warn .hb-title{ color:var(--amber); }
+.hb-banner.err .hb-title{ color:#ff809f; }
+.hb-meta{ font-size:11.5px; color:var(--ink-dim); font-family:var(--mono); }
+.hb-list{
+  list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:4px;
+}
+.hb-list li button{
+  background:transparent; border:none; padding:2px 0; margin:0; text-align:left; cursor:pointer;
+  color:var(--ink); font-size:12.5px; line-height:1.35; font-family:var(--sans);
+  text-decoration:underline; text-decoration-style:dotted; text-underline-offset:3px;
+}
+.hb-list li button:hover{ color:var(--cyan); }
+.hb-list li.hb-opp button{ color:#7ff7b8; }
+.hb-demo-note{
+  margin-top:4px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);
+  font-size:11.5px; color:var(--cyan); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+}
+.hb-demo-note button{
+  background:transparent; border:1px solid rgba(0,242,254,0.35); border-radius:999px;
+  color:var(--cyan); font-size:11px; font-weight:600; padding:2px 9px; cursor:pointer;
+}
+.hb-demo-note button:hover{ background:rgba(0,242,254,0.14); }

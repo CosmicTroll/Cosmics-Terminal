@@ -142,6 +142,47 @@ header.topbar{
 }
 .hedge-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; }
 
+/* ---------- Homebase-inspired top status banner ---------- */
+.hb-banner{
+  margin:10px 16px 0; padding:12px 15px; border-radius:var(--radius);
+  border:1px solid var(--green-dim); background:rgba(0,230,118,0.08);
+  display:flex; flex-direction:column; gap:5px;
+  transition:background 0.18s ease, border-color 0.18s ease;
+}
+.hb-banner.ok{ border-color:rgba(0,230,118,0.38); background:rgba(0,230,118,0.07); }
+.hb-banner.warn{ border-color:rgba(255,183,3,0.48); background:rgba(255,183,3,0.10); }
+.hb-banner.err{ border-color:rgba(255,51,102,0.52); background:rgba(255,51,102,0.10); }
+.hb-head{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+}
+.hb-title{
+  display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:14.5px; color:var(--ink);
+}
+.hb-banner.ok .hb-title{ color:#7ff7b8; }
+.hb-banner.warn .hb-title{ color:var(--amber); }
+.hb-banner.err .hb-title{ color:#ff809f; }
+.hb-meta{ font-size:11.5px; color:var(--ink-dim); font-family:var(--mono); }
+.hb-list{
+  list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:4px;
+}
+.hb-list li button{
+  background:transparent; border:none; padding:2px 0; margin:0; text-align:left; cursor:pointer;
+  color:var(--ink); font-size:12.5px; line-height:1.35; font-family:var(--sans);
+  text-decoration:underline; text-decoration-style:dotted; text-underline-offset:3px;
+}
+.hb-list li button:hover{ color:var(--cyan); }
+.hb-list li.hb-opp button{ color:#7ff7b8; }
+.hb-demo-note{
+  margin-top:4px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);
+  font-size:11.5px; color:var(--cyan); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+}
+.hb-demo-note button{
+  background:transparent; border:1px solid rgba(0,242,254,0.35); border-radius:999px;
+  color:var(--cyan); font-size:11px; font-weight:600; padding:2px 9px; cursor:pointer;
+}
+.hb-demo-note button:hover{ background:rgba(0,242,254,0.14); }
+
+
 @keyframes pulse{ 0%,100%{ opacity:1;} 50%{ opacity:0.35;} }
 .iconbtn{
   width:34px; height:34px; border-radius:9px; border:1px solid var(--line); background:var(--surface);
@@ -430,6 +471,17 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
 </div>
 
 <main>
+  <section class="hb-banner ok" id="hbStatusBanner" role="status" aria-live="polite">
+    <div class="hb-head">
+      <div class="hb-title" id="hbStatusTitle">✅ Everything is running</div>
+      <div class="hb-meta" id="hbLastChecked">Checking feeds…</div>
+    </div>
+    <ul class="hb-list" id="hbStatusList" hidden></ul>
+    <div class="hb-demo-note" id="hbDemoNote" hidden>
+      <span>Preview Sample Slate is active (read-only sample data — no live keys touched).</span>
+      <button type="button" data-exit-demo="1">Exit preview</button>
+    </div>
+  </section>
 
   <!-- ============================= DESK 1: HUB ============================= -->
   <section class="desk active" id="desk-hub">
@@ -769,6 +821,124 @@ function attrPayload(obj){ return JSON.stringify(JSON.stringify(obj)).replace(/"
 
 function effectiveWorkerUrl(){ return (state.workerUrl && state.workerUrl.trim()) || DEFAULT_WORKER_URL; }
 
+
+/* =========================================================================
+   HOMEBASE-INSPIRED STATUS BANNER
+   Single calm green line when healthy, or clickable amber/red action items
+   that jump straight to the cause (Vault, Hedge Matcher, or feed refresh).
+   ========================================================================= */
+const hbState = {
+  workerStatus: "checking", // "ok" | "local" | "offline" | "checking"
+  kalshiError: false,
+  polyError: false,
+  hedgeError: false,
+  lastCheckedAt: null
+};
+
+function fmtRelativeTime(ts){
+  if(!ts) return "Checking…";
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  const clock = new Date(ts).toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
+  const ago = sec < 5 ? "just now" : (sec < 60 ? sec + "s ago" : Math.floor(sec/60) + "m ago");
+  return "Last checked " + clock + " (" + ago + ")";
+}
+
+function hbJump(action){
+  if(action === "vault"){
+    setActiveDesk("vault");
+    document.getElementById("workerUrlInput")?.focus();
+  } else if(action === "hedges"){
+    setActiveDesk("hub");
+    state.hedgeFilter = "EXACT";
+    document.querySelectorAll("[data-hedge-filter]").forEach(b => b.classList.toggle("active", b.dataset.hedgeFilter === "EXACT"));
+    renderHedgeMatches();
+    document.getElementById("hedgeGrid")?.scrollIntoView({ behavior:"smooth", block:"start" });
+  } else if(action === "refresh_poly"){
+    setActiveDesk("poly");
+    loadPolymarket();
+  } else if(action === "refresh_kalshi"){
+    setActiveDesk("kalshi");
+    loadKalshi15Min();
+  } else if(action === "refresh_hedges"){
+    setActiveDesk("hub");
+    loadHedgeMatches();
+  }
+}
+
+function renderHomebaseBanner(){
+  const banner = document.getElementById("hbStatusBanner");
+  const titleEl = document.getElementById("hbStatusTitle");
+  const metaEl = document.getElementById("hbLastChecked");
+  const listEl = document.getElementById("hbStatusList");
+  const demoEl = document.getElementById("hbDemoNote");
+  if(!banner || !titleEl || !metaEl || !listEl) return;
+
+  const items = [];
+  let hasErr = false;
+
+  if(hbState.workerStatus === "local"){
+    items.push({ text: "No Worker URL configured — running Local Only. Open Vault to connect.", action: "vault", cls: "" });
+  } else if(hbState.workerStatus === "offline"){
+    hasErr = true;
+    items.push({ text: "Cloudflare Worker is offline or unreachable. Open Vault to check your URL.", action: "vault", cls: "" });
+  }
+  if(hbState.kalshiError){
+    hasErr = true;
+    items.push({ text: "Kalshi 15m feed failed to update. Tap to retry.", action: "refresh_kalshi", cls: "" });
+  }
+  if(hbState.polyError){
+    hasErr = true;
+    items.push({ text: "Polymarket events feed failed to update. Tap to retry.", action: "refresh_poly", cls: "" });
+  }
+  if(hbState.hedgeError && hbState.workerStatus === "ok"){
+    items.push({ text: "Cross-Venue Hedge Matcher feed returned stale/empty. Tap to retry.", action: "refresh_hedges", cls: "" });
+  }
+
+  // Positive-edge Exact Match opportunities (live only, separate from errors)
+  const liveExactOpps = (!DEMO_MODE && Array.isArray(state.hedgeMatches))
+    ? state.hedgeMatches.filter(m => m.matchTier === "EXACT" && Number(m.netEdgeCents) > 0)
+    : [];
+  if(liveExactOpps.length > 0){
+    const best = liveExactOpps[0];
+    items.push({
+      text: liveExactOpps.length + " Exact Match positive-edge hedge" + (liveExactOpps.length === 1 ? "" : "s") + " live (best: +" + Number(best.netEdgeCents).toFixed(1) + "¢ net). View Hedge Cards.",
+      action: "hedges",
+      cls: "hb-opp"
+    });
+  }
+
+  const issueCount = items.filter(i => i.cls !== "hb-opp").length;
+  if(issueCount === 0){
+    banner.className = "hb-banner ok";
+    titleEl.textContent = "✅ Everything is running";
+  } else {
+    banner.className = hasErr ? "hb-banner err" : "hb-banner warn";
+    titleEl.textContent = "⚠️ " + issueCount + " " + (issueCount === 1 ? "thing needs" : "things need") + " attention";
+  }
+
+  if(items.length){
+    listEl.hidden = false;
+    listEl.innerHTML = items.map(it =>
+      '<li class="'+it.cls+'"><button type="button" data-hb-action="'+it.action+'">• '+escapeHtml(it.text)+'</button></li>'
+    ).join("");
+  } else {
+    listEl.hidden = true;
+    listEl.innerHTML = "";
+  }
+
+  if(demoEl) demoEl.hidden = !DEMO_MODE;
+  metaEl.textContent = fmtRelativeTime(hbState.lastCheckedAt);
+}
+
+document.addEventListener("click", (e)=>{
+  const btn = e.target.closest("[data-hb-action]");
+  if(btn) hbJump(btn.dataset.hbAction);
+});
+setInterval(()=>{
+  const metaEl = document.getElementById("hbLastChecked");
+  if(metaEl && hbState.lastCheckedAt) metaEl.textContent = fmtRelativeTime(hbState.lastCheckedAt);
+}, 15000);
+
 async function probeWorkerHealth(){
   const pill = document.getElementById("edgePill");
   if(!pill) return;
@@ -777,6 +947,9 @@ async function probeWorkerHealth(){
     pill.className = "pill edge local";
     pill.innerHTML = '<span class="dot"></span>Local Only';
     pill.title = "No Worker URL configured — running local-only feeds.";
+    hbState.workerStatus = "local";
+    hbState.lastCheckedAt = Date.now();
+    renderHomebaseBanner();
     return;
   }
   const ctrl = new AbortController();
@@ -788,6 +961,9 @@ async function probeWorkerHealth(){
       pill.className = "pill edge";
       pill.innerHTML = '<span class="dot"></span>Edge Active';
       pill.title = "Connected to " + base;
+      hbState.workerStatus = "ok";
+      hbState.lastCheckedAt = Date.now();
+      renderHomebaseBanner();
       return;
     }
     throw new Error("invalid health response");
@@ -795,6 +971,9 @@ async function probeWorkerHealth(){
     pill.className = "pill edge offline";
     pill.innerHTML = '<span class="dot"></span>Worker Offline';
     pill.title = "Could not reach " + base.replace(/\/+$/, "") + "/health";
+    hbState.workerStatus = "offline";
+    hbState.lastCheckedAt = Date.now();
+    renderHomebaseBanner();
   }finally{
     clearTimeout(timer);
   }
@@ -1099,11 +1278,15 @@ async function loadPolymarket(){
     if(!data.ok && !Array.isArray(data)){ throw new Error(data.error || "failed to load"); }
     const events = Array.isArray(data) ? data : (data.events || data.data || []);
     state.polyEvents = events.map(ev=>{ ev._tagSet = extractTags(ev); return ev; });
+    hbState.polyError = false;
     renderPoly();
     renderHub();
+    renderHomebaseBanner();
   }catch(e){
+    hbState.polyError = true;
     const cleanMsg = String(e.message || e).replace(/\.+$/, "");
     grid.innerHTML = emptyCardHtml("⚠️", "Couldn't load Polymarket events: " + cleanMsg + ". Set your Worker URL in the Vault desk if you haven't yet.");
+    renderHomebaseBanner();
   }
 }
 function renderPoly(){
@@ -1442,11 +1625,17 @@ async function loadHedgeMatches(){
     const data = await api("/api/hedge/matches?limit=18");
     if(data && data.ok && Array.isArray(data.matches)){
       state.hedgeMatches = data.matches;
+      hbState.hedgeError = false;
+    } else {
+      hbState.hedgeError = true;
     }
   }catch(_){
     state.hedgeMatches = [];
+    hbState.hedgeError = true;
   }
+  hbState.lastCheckedAt = Date.now();
   renderHedgeMatches();
+  renderHomebaseBanner();
 }
 
 document.addEventListener("input", (e)=>{
@@ -1491,11 +1680,13 @@ function applyDemoMode(on){
     renderSampleHubCards();
     renderHedgeMatches();
     renderFleet();
+    renderHomebaseBanner();
     toast("Sample slate active — read-only ($750 deployable / $250 shielded).");
   } else {
     renderHub();
     renderHedgeMatches();
     renderFleet();
+    renderHomebaseBanner();
     toast("Exited Sample Slate preview.");
   }
 }

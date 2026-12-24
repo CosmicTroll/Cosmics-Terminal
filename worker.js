@@ -1341,4 +1341,3 @@ export default {
     ctx.waitUntil(runSentinelSweep(env));
   },
 };
-Displaying worker.js. 

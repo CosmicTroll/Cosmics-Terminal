@@ -364,7 +364,7 @@ def get_arbitrage_and_radar():
     sports_items = []
 
     try:
-        url = os.environ.get("POLYMARKET_US_EVENTS_URL", "https://api.polymarket.us/v1/events?limit=40&active=true&closed=false")
+        url = os.environ.get("POLYMARKET_US_EVENTS_URL", "https://gateway.polymarket.us/v1/events?limit=40&active=true&closed=false")
         res = requests.get(url, timeout=10).json()
         for event in res:
             title = event.get('title', '').strip()

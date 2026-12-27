@@ -388,7 +388,7 @@ async function handlePolymarketMarkets(env, url) {
   });
   if (tag) qs.set("tag", tag);
   try {
-    const upstreamResp = await fetch(`${env.POLYMARKET_GAMMA_BASE}/events?${qs.toString()}`, {
+    const upstreamResp = await fetch(`${env.POLYMARKET_GAMMA_BASE}/v1/events?${qs.toString()}`, {
       headers: { Accept: "application/json" },
       cf: { cacheTtl: 30, cacheEverything: true },
     });
@@ -1185,11 +1185,11 @@ async function handleHedgeMatches(env, url) {
   const warnings = [];
 
   const [pRes, pEsportsRes] = await Promise.allSettled([
-    fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=100&active=true&closed=false&order=volume24hr&ascending=false`, {
+    fetch(`${env.POLYMARKET_GAMMA_BASE}/v1/events?limit=100&active=true&closed=false&order=volume24hr&ascending=false`, {
       headers: { Accept: "application/json" },
       cf: { cacheTtl: 30, cacheEverything: true },
     }),
-    fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=40&active=true&closed=false&tag=esports&order=volume24hr&ascending=false`, {
+    fetch(`${env.POLYMARKET_GAMMA_BASE}/v1/events?limit=40&active=true&closed=false&tag=esports&order=volume24hr&ascending=false`, {
       headers: { Accept: "application/json" },
       cf: { cacheTtl: 30, cacheEverything: true },
     }),
@@ -1201,7 +1201,7 @@ async function handleHedgeMatches(env, url) {
     let cursor = "";
     const maxPages = 3;
     for (let page = 0; page < maxPages; page++) {
-      const qs = new URLSearchParams({ status: "open", limit: "1000" });
+      const qs = new URLSearchParams({ status: "open", limit: "1000", mve_filter: "exclude" });
       if (cursor) qs.set("cursor", cursor);
       const kResp = await fetch(`${env.KALSHI_API_BASE}/markets?${qs.toString()}`, {
         headers: { Accept: "application/json" },

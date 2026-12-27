@@ -139,6 +139,11 @@ header.topbar{
   color:var(--ink); font-family:var(--mono); font-size:12px; padding:4px 7px;
 }
 .hedge-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; }
+.hedge-title{
+  font-weight:700; font-size:13.5px; line-height:1.3;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+  overflow:hidden; text-overflow:ellipsis;
+}
 /* ---------- Homebase-inspired top status banner ---------- */
 .hb-banner{
   margin:10px 16px 0; padding:12px 15px; border-radius:var(--radius);
@@ -1545,7 +1550,7 @@ function renderHedgeCardHtml(p){
     +   '<span class="hedge-badge '+badgeCls+'">'+badgeLabel+'</span>'
     +   '<span><span class="tag">'+escapeHtml(p.category)+'</span>'+(p.sample ? '<span class="sim-pill">Sample Slate</span>' : '')+'</span>'
     + '</div>'
-    + '<div style="font-weight:700;font-size:13.5px;line-height:1.3;">'+escapeHtml(p.title)+'</div>'
+    + '<div class="hedge-title" title="'+escapeHtml(p.title)+'">'+escapeHtml(p.title)+'</div>'
     + '<div class="hedge-legs">'
     +   '<div class="hedge-leg yes"><span class="side">BUY YES</span><span class="venue">'+escapeHtml(p.yesLeg.venue)+'</span><span class="ask">'+p.yesLeg.askCents+'¢</span></div>'
     +   '<div class="hedge-leg no"><span class="side">BUY NO</span><span class="venue">'+escapeHtml(p.noLeg.venue)+'</span><span class="ask">'+p.noLeg.askCents+'¢</span></div>'

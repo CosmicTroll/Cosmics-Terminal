@@ -268,51 +268,8 @@ def get_polymarket_portfolio_positions():
     except Exception as e:
         print(f"Polymarket US parsing exception: {e}")
 
-    # 2. Public User Portfolio fallback (if authenticated returned nothing or failed)
-    if not positions:
-        username = "cosmicdad"
-        for endpoint in [
-            f"https://data-api.polymarket.com/positions?user={username}&sizeThreshold=0.01",
-            f"https://gamma-api.polymarket.com/positions?user={username}"
-        ]:
-            try:
-                res = requests.get(endpoint, timeout=6)
-                if res.status_code == 200:
-                    data = res.json()
-                    items = data if isinstance(data, list) else data.get("positions", data.get("data", []))
-                    if not items or not isinstance(items, list):
-                        continue
-
-                    for p in items:
-                        if not isinstance(p, dict):
-                            continue
-
-                        shares = float(p.get("size", p.get("amount", 1)))
-                        if shares <= 0:
-                            continue
-
-                        cur_price = float(p.get("curPrice", p.get("price", 0.50)))
-                        avg_cost = float(p.get("avgPrice", cur_price))
-                        total_cost = shares * avg_cost
-                        total_val = shares * cur_price
-                        profit_pct = ((total_val - total_cost) / total_cost) * 100 if total_cost > 0 else 0.0
-
-                        title = p.get("title") or p.get("question") or p.get("asset") or "Polymarket Slate"
-                        outcome = p.get("outcome", "YES")
-
-                        positions.append({
-                            "title": title,
-                            "details": f"{outcome} • {shares:g} Shares",
-                            "odds": f"${total_val:.2f} Cash-Out ({int(cur_price * 100)}%)",
-                            "profit_pct": round(profit_pct, 1),
-                            "raw_title": title,
-                            "platform": "polymarket"
-                        })
-                    if positions:
-                        break
-            except Exception as e:
-                print(f"Polymarket fallback error on {endpoint}: {e}")
-
+    # 2. Strict CFTC-regulated parity: do not fall back to offshore polymarket.com APIs.
+    # If authenticated Polymarket US returns no positions, return an empty list.
     return positions
 
 # -------------------------------------------------------------

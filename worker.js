@@ -374,7 +374,8 @@ async function handlePolyBalance(request, env) {
 // ----------------------------------------------------------------------------
 
 async function handlePolymarketMarkets(env, url) {
-  const limit = url.searchParams.get("limit") || "40";
+  const rawLimit = parseInt(url.searchParams.get("limit") || "40", 10);
+  const limit = String(Math.min(100, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 40)));
   const tag = url.searchParams.get("tag") || "";
   const active = url.searchParams.get("active") || "true";
   const order = url.searchParams.get("order") || "volume24hr";
@@ -389,12 +390,36 @@ async function handlePolymarketMarkets(env, url) {
   try {
     const upstreamResp = await fetch(`${env.POLYMARKET_GAMMA_BASE}/events?${qs.toString()}`, {
       headers: { Accept: "application/json" },
+      cf: { cacheTtl: 30, cacheEverything: true },
     });
-    const text = await upstreamResp.text();
-    return new Response(text, {
-      status: upstreamResp.status,
-      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=15", ...CORS_HEADERS },
-    });
+    if (!upstreamResp.ok) {
+      return json({ ok: false, error: `Upstream Polymarket Gamma error (${upstreamResp.status})` }, upstreamResp.status);
+    }
+    const rawEvents = safeParseJson(await upstreamResp.text(), []);
+    const slimEvents = (Array.isArray(rawEvents) ? rawEvents : []).map((ev) => ({
+      id: ev.id,
+      slug: ev.slug,
+      title: ev.title,
+      endDate: ev.endDate,
+      volume: ev.volume,
+      volume24hr: ev.volume24hr,
+      tags: Array.isArray(ev.tags) ? ev.tags.map((t) => ({ slug: t.slug, label: t.label })) : [],
+      markets: Array.isArray(ev.markets)
+        ? ev.markets.slice(0, 1).map((m) => ({
+            conditionId: m.conditionId,
+            slug: m.slug,
+            question: m.question,
+            outcomePrices: m.outcomePrices,
+            bestAsk: m.bestAsk,
+            endDate: m.endDate,
+          }))
+        : [],
+    }));
+    return json(
+      { ok: true, events: slimEvents },
+      200,
+      { "Cache-Control": "public, max-age=30" }
+    );
   } catch (err) {
     return json({ ok: false, error: "Upstream Polymarket Gamma request failed: " + String(err) }, 502);
   }
@@ -1145,43 +1170,74 @@ function evaluateHedgePair(k, p) {
   };
 }
 
+function isKalshiComboMarket(m) {
+  const ticker = String(m?.ticker || m?.event_ticker || "").toUpperCase();
+  const title = `${m?.title || ""} ${m?.subtitle || ""}`;
+  if (!ticker) return false;
+  if (ticker.includes("KXMVE") || ticker.includes("CROSS") || ticker.includes("MULTILEG")) return true;
+  if ((title.match(/,/g) || []).length >= 2 && /\b(yes|no)\b/i.test(title)) return true;
+  return false;
+}
+
 async function handleHedgeMatches(env, url) {
   const minEdge = parseFloat(url.searchParams.get("minEdge") || "-15");
   const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "20", 10)));
   const warnings = [];
 
-  const [kRes, pRes, pEsportsRes] = await Promise.allSettled([
-    fetch(`${env.KALSHI_API_BASE}/markets?status=open&limit=1000`, { headers: { Accept: "application/json" } }),
+  const [pRes, pEsportsRes] = await Promise.allSettled([
     fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=100&active=true&closed=false&order=volume24hr&ascending=false`, {
       headers: { Accept: "application/json" },
+      cf: { cacheTtl: 30, cacheEverything: true },
     }),
     fetch(`${env.POLYMARKET_GAMMA_BASE}/events?limit=40&active=true&closed=false&tag=esports&order=volume24hr&ascending=false`, {
       headers: { Accept: "application/json" },
+      cf: { cacheTtl: 30, cacheEverything: true },
     }),
   ]);
 
   const kalshiNorm = [];
-  if (kRes.status === "fulfilled" && kRes.value.ok) {
-    const kData = safeParseJson(await kRes.value.text(), {});
-    for (const m of Array.isArray(kData.markets) ? kData.markets : []) {
-      const title = `${m.title || ""} ${m.subtitle || ""}`.trim();
-      const { marketType, line } = extractMarketTypeAndLine(title);
-      const yesAsk = parseKalshiCents(m.yes_ask_dollars, m.yes_ask);
-      const noAsk = parseKalshiCents(m.no_ask_dollars, m.no_ask);
-      if (yesAsk == null && noAsk == null) continue;
-      kalshiNorm.push({
-        id: m.ticker || m.event_ticker || title.slice(0, 24),
-        title,
-        category: inferHedgeCategory(title),
-        tokens: normalizeEntityTokens(title),
-        dateKey: hedgeDateWindowKey(m.close_time || m.expiration_time),
-        marketType,
-        line,
-        yesAsk,
-        noAsk,
+  const seenKalshiTickers = new Set();
+  try {
+    let cursor = "";
+    const maxPages = 3;
+    for (let page = 0; page < maxPages; page++) {
+      const qs = new URLSearchParams({ status: "open", limit: "1000" });
+      if (cursor) qs.set("cursor", cursor);
+      const kResp = await fetch(`${env.KALSHI_API_BASE}/markets?${qs.toString()}`, {
+        headers: { Accept: "application/json" },
       });
+      if (!kResp.ok) {
+        if (page === 0) warnings.push(`Kalshi markets feed returned ${kResp.status}.`);
+        break;
+      }
+      const kData = safeParseJson(await kResp.text(), {});
+      const rows = Array.isArray(kData.markets) ? kData.markets : [];
+      for (const m of rows) {
+        if (isKalshiComboMarket(m)) continue;
+        const ticker = m.ticker || m.event_ticker || "";
+        if (!ticker || seenKalshiTickers.has(ticker)) continue;
+        const title = `${m.title || ""} ${m.subtitle || ""}`.trim();
+        const { marketType, line } = extractMarketTypeAndLine(title);
+        const yesAsk = parseKalshiCents(m.yes_ask_dollars, m.yes_ask);
+        const noAsk = parseKalshiCents(m.no_ask_dollars, m.no_ask);
+        if (yesAsk == null && noAsk == null) continue;
+        seenKalshiTickers.add(ticker);
+        kalshiNorm.push({
+          id: ticker,
+          title,
+          category: inferHedgeCategory(title),
+          tokens: normalizeEntityTokens(title),
+          dateKey: hedgeDateWindowKey(m.close_time || m.expiration_time),
+          marketType,
+          line,
+          yesAsk,
+          noAsk,
+        });
+      }
+      cursor = kData.cursor || "";
+      if (!cursor || rows.length === 0 || kalshiNorm.length >= 400) break;
     }
-  } else {
+  } catch (_) {
     warnings.push("Kalshi markets feed unavailable — showing 0 live pairs.");
   }
 
@@ -1263,6 +1319,216 @@ async function handleHedgeMatches(env, url) {
 }
 
 // ----------------------------------------------------------------------------
+// PAPER TRADING LEDGER (FLEET_KV under paper:* — ZERO REAL ORDERS)
+// Server-side enforcement of the 75/25 bankroll reserve lock.
+// ----------------------------------------------------------------------------
+
+const PAPER_ALLOWED_VENUES = new Set([
+  "kalshi",
+  "polymarket.us",
+  "draftkings",
+  "fanduel",
+  "underdog",
+  "prizepicks",
+]);
+
+function defaultPaperConfig() {
+  return {
+    currency: "USD",
+    starting_bankroll: 1000.0,
+    realized_pnl: 0.0,
+    reserve_pct: 0.25,
+    active_pct: 0.75,
+    max_trade_pct_of_active: 0.05,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+async function loadPaperState(env) {
+  const cfgRaw = await env.FLEET_KV.get("paper:config");
+  const idxRaw = await env.FLEET_KV.get("paper:index");
+  const config = safeParseJson(cfgRaw, null) || defaultPaperConfig();
+  const ids = Array.isArray(safeParseJson(idxRaw, [])) ? safeParseJson(idxRaw, []) : [];
+  const trades = [];
+  for (const id of ids) {
+    const t = safeParseJson(await env.FLEET_KV.get(`paper:trade:${id}`), null);
+    if (t) trades.push(t);
+  }
+  const equity = Number((config.starting_bankroll + config.realized_pnl).toFixed(2));
+  const lockedReserve25 = Number((equity * config.reserve_pct).toFixed(2));
+  const deployable75 = Number((equity - lockedReserve25).toFixed(2));
+  const openExposure = Number(
+    trades
+      .filter((t) => t.status === "OPEN")
+      .reduce((acc, t) => acc + (Number(t.stake_usd) || 0), 0)
+      .toFixed(2)
+  );
+  const availableActive = Number(Math.max(0, deployable75 - openExposure).toFixed(2));
+  const maxSingleTrade = Number((deployable75 * config.max_trade_pct_of_active).toFixed(2));
+  return {
+    config,
+    ids,
+    trades,
+    summary: {
+      equity,
+      locked_reserve_25: lockedReserve25,
+      deployable_75: deployable75,
+      open_exposure: openExposure,
+      available_active: availableActive,
+      max_single_trade: maxSingleTrade,
+      open_count: trades.filter((t) => t.status === "OPEN").length,
+      settled_count: trades.filter((t) => t.status === "SETTLED").length,
+    },
+  };
+}
+
+async function handlePaperLedger(env) {
+  const state = await loadPaperState(env);
+  return json({ ok: true, config: state.config, summary: state.summary, trades: state.trades }, 200, {
+    "Cache-Control": "no-store",
+  });
+}
+
+async function handlePaperTrade(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return badRequest("Body must be valid JSON.");
+  }
+
+  const venue = String(body.venue || "").trim().toLowerCase();
+  if (!PAPER_ALLOWED_VENUES.has(venue)) {
+    return badRequest("Venue not allowed. Use kalshi, polymarket.us, or a regulated US sportsbook.");
+  }
+
+  const marketTicker = String(body.market_ticker || "").trim();
+  const side = String(body.side || "YES").trim().toUpperCase();
+  const stakeUsd = Number(body.stake_usd);
+  const entryPrice = Number(body.entry_price);
+  const impliedProb = body.implied_prob != null ? Number(body.implied_prob) : entryPrice;
+  const fairProb = body.fair_prob != null ? Number(body.fair_prob) : null;
+
+  if (!marketTicker) return badRequest("Missing market_ticker.");
+  if (!Number.isFinite(stakeUsd) || stakeUsd <= 0) return badRequest("stake_usd must be > 0.");
+  if (!Number.isFinite(entryPrice) || entryPrice <= 0 || entryPrice >= 1) {
+    return badRequest("entry_price must be between 0 and 1 (exclusive).");
+  }
+
+  const state = await loadPaperState(env);
+  if (stakeUsd > state.summary.available_active) {
+    return json(
+      {
+        ok: false,
+        error: `75/25 Reserve Lock: $${stakeUsd.toFixed(2)} exceeds available active capital ($${state.summary.available_active.toFixed(2)}).`,
+        summary: state.summary,
+      },
+      422
+    );
+  }
+  if (stakeUsd > state.summary.max_single_trade) {
+    return json(
+      {
+        ok: false,
+        error: `Position Cap: $${stakeUsd.toFixed(2)} exceeds max single paper trade ($${state.summary.max_single_trade.toFixed(2)}).`,
+        summary: state.summary,
+      },
+      422
+    );
+  }
+
+  const id = newId("pt");
+  const edgeBps = fairProb != null && Number.isFinite(fairProb) ? Math.round((fairProb - impliedProb) * 10000) : null;
+  const trade = {
+    id,
+    status: "OPEN",
+    venue,
+    market_ticker: marketTicker,
+    market_title: String(body.market_title || marketTicker).slice(0, 180),
+    side,
+    thesis: String(body.thesis || "").slice(0, 500),
+    entry_price: Number(entryPrice.toFixed(4)),
+    implied_prob: Number(impliedProb.toFixed(4)),
+    fair_prob: fairProb != null && Number.isFinite(fairProb) ? Number(fairProb.toFixed(4)) : null,
+    edge_bps: edgeBps,
+    stake_usd: Number(stakeUsd.toFixed(2)),
+    bankroll_snapshot: {
+      equity: state.summary.equity,
+      locked_reserve_25: state.summary.locked_reserve_25,
+      deployable_75: state.summary.deployable_75,
+      open_exposure: Number((state.summary.open_exposure + stakeUsd).toFixed(2)),
+    },
+    opened_at: new Date().toISOString(),
+    exit_price: null,
+    settlement_result: null,
+    settled_at: null,
+    pnl_usd: null,
+    roi_pct: null,
+  };
+
+  const nextIds = [...state.ids, id];
+  await env.FLEET_KV.put(`paper:trade:${id}`, JSON.stringify(trade));
+  await env.FLEET_KV.put("paper:index", JSON.stringify(nextIds));
+  if (!(await env.FLEET_KV.get("paper:config"))) {
+    await env.FLEET_KV.put("paper:config", JSON.stringify(state.config));
+  }
+
+  return json({ ok: true, trade }, 201);
+}
+
+async function handlePaperSettle(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return badRequest("Body must be valid JSON.");
+  }
+
+  const id = String(body.id || "").trim();
+  if (!id) return badRequest("Missing trade id.");
+
+  const tradeKey = `paper:trade:${id}`;
+  const trade = safeParseJson(await env.FLEET_KV.get(tradeKey), null);
+  if (!trade) return json({ ok: false, error: "Paper trade not found." }, 404);
+  if (trade.status === "SETTLED") return json({ ok: false, error: "Trade is already settled." }, 409);
+
+  const result = String(body.settlement_result || "").trim().toUpperCase();
+  let pnlUsd = 0;
+  let exitPrice = body.exit_price != null ? Number(body.exit_price) : null;
+
+  if (result === "WIN") {
+    exitPrice = 1.0;
+    pnlUsd = trade.stake_usd * ((1 - trade.entry_price) / trade.entry_price);
+  } else if (result === "LOSS") {
+    exitPrice = 0.0;
+    pnlUsd = -trade.stake_usd;
+  } else if (result === "PUSH") {
+    exitPrice = trade.entry_price;
+    pnlUsd = 0;
+  } else if (result === "CASH_OUT" && Number.isFinite(exitPrice)) {
+    pnlUsd = trade.stake_usd * ((exitPrice - trade.entry_price) / trade.entry_price);
+  } else {
+    return badRequest("settlement_result must be WIN, LOSS, PUSH, or CASH_OUT (with numeric exit_price).");
+  }
+
+  trade.status = "SETTLED";
+  trade.settlement_result = result;
+  trade.exit_price = exitPrice != null ? Number(exitPrice.toFixed(4)) : null;
+  trade.pnl_usd = Number(pnlUsd.toFixed(2));
+  trade.roi_pct = trade.stake_usd > 0 ? Number(((pnlUsd / trade.stake_usd) * 100).toFixed(2)) : 0;
+  trade.settled_at = new Date().toISOString();
+
+  const cfg = safeParseJson(await env.FLEET_KV.get("paper:config"), null) || defaultPaperConfig();
+  cfg.realized_pnl = Number(((Number(cfg.realized_pnl) || 0) + trade.pnl_usd).toFixed(2));
+  cfg.updated_at = new Date().toISOString();
+
+  await env.FLEET_KV.put(tradeKey, JSON.stringify(trade));
+  await env.FLEET_KV.put("paper:config", JSON.stringify(cfg));
+
+  return json({ ok: true, trade, realized_pnl: cfg.realized_pnl });
+}
+
+// ----------------------------------------------------------------------------
 // ROUTER
 // ----------------------------------------------------------------------------
 
@@ -1329,6 +1595,18 @@ export default {
         }
         const result = await runSentinelSweep(env);
         return json(result, 200, { "Cache-Control": "no-store" });
+      }
+
+      if (path === "/api/paper/ledger" && request.method === "GET") {
+        return await handlePaperLedger(env);
+      }
+
+      if (path === "/api/paper/trade" && request.method === "POST") {
+        return await handlePaperTrade(request, env);
+      }
+
+      if (path === "/api/paper/settle" && request.method === "POST") {
+        return await handlePaperSettle(request, env);
       }
 
       return notFound();

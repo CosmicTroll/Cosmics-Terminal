@@ -2144,9 +2144,9 @@ function renderPaperLedger(){
     const pnlCls = t.pnl_usd == null ? "dim" : (t.pnl_usd >= 0 ? "up" : "down");
     const actions = t.status === "OPEN"
       ? '<div class="paper-actions">'
-        + '<button class="btn yes sm" type="button" onclick="settlePaperTrade(''+escapeHtml(t.id)+'','WIN')">Win</button>'
-        + '<button class="btn no sm" type="button" onclick="settlePaperTrade(''+escapeHtml(t.id)+'','LOSS')">Loss</button>'
-        + '<button class="btn ghost sm" type="button" onclick="settlePaperTrade(''+escapeHtml(t.id)+'','PUSH')">Push</button>'
+        + '<button class="btn yes sm" type="button" onclick="settlePaperTrade(\''+escapeHtml(t.id)+'\',\'WIN\')">Win</button>'
+        + '<button class="btn no sm" type="button" onclick="settlePaperTrade(\''+escapeHtml(t.id)+'\',\'LOSS\')">Loss</button>'
+        + '<button class="btn ghost sm" type="button" onclick="settlePaperTrade(\''+escapeHtml(t.id)+'\',\'PUSH\')">Push</button>'
         + '</div>'
       : '<span class="dim mono">'+escapeHtml(t.settlement_result||"SETTLED")+'</span>';
     return '<tr>'
@@ -2235,4 +2235,3 @@ boot();
 </script>
 </body>
 </html>
-Displaying index.html.

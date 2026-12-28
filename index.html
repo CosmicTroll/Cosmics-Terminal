@@ -139,6 +139,13 @@ header.topbar{
   color:var(--ink); font-family:var(--mono); font-size:12px; padding:4px 7px;
 }
 .hedge-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; }
+.paper-table-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); }
+table.paper-table{ width:100%; border-collapse:collapse; font-size:12px; }
+table.paper-table th, table.paper-table td{ padding:9px 10px; border-bottom:1px solid var(--line-soft); text-align:left; white-space:nowrap; }
+table.paper-table th{ color:var(--ink-faint); font-size:11px; background:var(--card); }
+.paper-form-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+.paper-actions{ display:flex; gap:6px; flex-wrap:wrap; }
+.btn.sm{ padding:4px 8px; font-size:11px; }
 .hedge-title{
   font-weight:700; font-size:13.5px; line-height:1.3;
   display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
@@ -446,6 +453,7 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
   <button class="desktab" data-desk="poly">🟣 Poly</button>
   <button class="desktab" data-desk="kalshi">🟢 Kalshi</button>
   <button class="desktab" data-desk="fleet">🏈 Fleet</button>
+  <button class="desktab" data-desk="paper">📒 Paper</button>
   <button class="desktab" data-desk="vault">💼 Vault</button>
 </nav>
 <div class="toolbar">
@@ -541,6 +549,78 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
     </div>
     <div class="grid wide" id="fleetGrid">
       <div class="emptystate"><div class="big">🏈</div>No slips yet — paste one above, or share a bet slip into this app from your phone's share sheet.</div>
+    </div>
+  </section>
+  <!-- ============================= DESK: PAPER LEDGER ============================= -->
+  <section class="desk" id="desk-paper">
+    <div class="deskhead"><h2>Simulated Paper Ledger (Zero Real Money)</h2><span class="count" id="paperStatusMeta">75/25 Reserve Lock</span></div>
+    <div class="vaultgrid">
+      <div class="balcard"><div class="label">Paper Equity</div><div class="value mono" id="paperEquity">$1,000.00</div></div>
+      <div class="balcard shield"><div class="label">Locked 25% Reserve</div><div class="value mono" id="paperReserve">$250.00</div></div>
+      <div class="balcard deploy"><div class="label">Deployable 75% Bucket</div><div class="value mono" id="paperDeployable">$750.00</div></div>
+      <div class="balcard"><div class="label">Max Single Trade (5% of 75%)</div><div class="value mono" id="paperMaxTrade">$37.50</div></div>
+    </div>
+    <div class="section-card">
+      <h3>Log Simulated Paper Trade</h3>
+      <div class="paper-form-grid">
+        <div class="field">
+          <label for="ptVenue">Venue (CFTC / US Sportsbook)</label>
+          <select id="ptVenue" style="width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:9px 11px;font-family:var(--mono);font-size:13px;">
+            <option value="kalshi">kalshi</option>
+            <option value="polymarket.us">polymarket.us</option>
+            <option value="draftkings">draftkings</option>
+            <option value="fanduel">fanduel</option>
+            <option value="underdog">underdog</option>
+            <option value="prizepicks">prizepicks</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ptTicker">Market / Ticker</label>
+          <input type="text" id="ptTicker" placeholder="KXBTC15M-26DEC27">
+        </div>
+        <div class="field">
+          <label for="ptSide">Side</label>
+          <select id="ptSide" style="width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:9px 11px;font-family:var(--mono);font-size:13px;">
+            <option value="YES">YES</option>
+            <option value="NO">NO</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ptStake">Stake ($ USD)</label>
+          <input type="number" id="ptStake" min="1" max="37.5" step="0.5" value="25">
+        </div>
+        <div class="field">
+          <label for="ptEntry">Entry / Implied Prob (0.01–0.99)</label>
+          <input type="number" id="ptEntry" min="0.01" max="0.99" step="0.01" value="0.50">
+        </div>
+        <div class="field">
+          <label for="ptFair">Fair Prob (optional)</label>
+          <input type="number" id="ptFair" min="0.01" max="0.99" step="0.01" placeholder="0.56">
+        </div>
+      </div>
+      <div class="field">
+        <label for="ptThesis">Thesis</label>
+        <input type="text" id="ptThesis" placeholder="Cross-venue basis lag or liquidity check (paper only)">
+      </div>
+      <div class="cbtnrow">
+        <button class="btn primary" id="ptSubmitBtn" type="button" style="max-width:220px;">Log Paper Trade</button>
+        <button class="btn ghost" id="ptRefreshBtn" type="button" style="max-width:160px;">Refresh Ledger</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <h3>Trades (Open &amp; Settled)</h3>
+      <div class="paper-table-wrap">
+        <table class="paper-table">
+          <thead>
+            <tr>
+              <th>Status</th><th>Venue</th><th>Ticker</th><th>Side</th><th>Stake</th><th>Entry</th><th>Fair</th><th>P&amp;L</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="paperTradesBody">
+            <tr><td colspan="9" class="dim">No paper trades logged yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
   <!-- ============================= DESK 5: VAULT ============================= -->
@@ -654,6 +734,7 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
     <button class="tabbtn" data-desk="poly"><span class="ic">🟣</span>Poly</button>
     <button class="tabbtn" data-desk="kalshi"><span class="ic">🟢</span>Kalshi</button>
     <button class="tabbtn" data-desk="fleet"><span class="ic">🏈</span>Fleet</button>
+    <button class="tabbtn" data-desk="paper"><span class="ic">📒</span>Paper</button>
     <button class="tabbtn" data-desk="vault"><span class="ic">💼</span>Vault</button>
   </div>
 </nav>
@@ -1420,6 +1501,7 @@ async function settleSlip(ticketId){
     await api("/api/fleet/settle", { method:"POST", headers:{ "Content-Type":"application/json", "X-COSMIC-USER": state.userId }, body: JSON.stringify({ticketId}) });
     toast("Slip cleared.");
     loadFleet();
+  loadPaperLedger();
   }catch(e){ toast("Couldn't clear slip."); }
 }
 function renderFleetCardHtml(t){
@@ -2035,11 +2117,103 @@ async function refreshEverything(){
   toast("Desks refreshed.");
 }
 document.getElementById("refreshBtn").addEventListener("click", refreshEverything);
+
+/* =========================================================================
+   DESK — PAPER LEDGER (/api/paper/* — ZERO REAL ORDERS)
+   ========================================================================= */
+let paperLedgerState = { summary: null, trades: [] };
+function renderPaperLedger(){
+  const s = paperLedgerState.summary || {
+    equity: 1000, locked_reserve_25: 250, deployable_75: 750, max_single_trade: 37.5, open_exposure: 0
+  };
+  const setTxt = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+  setTxt("paperEquity", fmtUsd(s.equity));
+  setTxt("paperReserve", fmtUsd(s.locked_reserve_25));
+  setTxt("paperDeployable", fmtUsd(s.deployable_75));
+  setTxt("paperMaxTrade", fmtUsd(s.max_single_trade));
+  setTxt("paperStatusMeta", "Open Exp: " + fmtUsd(s.open_exposure || 0) + " · 75/25 Lock");
+  const tbody = document.getElementById("paperTradesBody");
+  if(!tbody) return;
+  const trades = Array.isArray(paperLedgerState.trades) ? paperLedgerState.trades : [];
+  if(!trades.length){
+    tbody.innerHTML = '<tr><td colspan="9" class="dim">No paper trades logged yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = trades.slice().reverse().map(t => {
+    const pnl = t.pnl_usd != null ? ((t.pnl_usd>=0?"+":"")+fmtUsd(t.pnl_usd)) : "—";
+    const pnlCls = t.pnl_usd == null ? "dim" : (t.pnl_usd >= 0 ? "up" : "down");
+    const actions = t.status === "OPEN"
+      ? '<div class="paper-actions">'
+        + '<button class="btn yes sm" type="button" onclick="settlePaperTrade(''+escapeHtml(t.id)+'','WIN')">Win</button>'
+        + '<button class="btn no sm" type="button" onclick="settlePaperTrade(''+escapeHtml(t.id)+'','LOSS')">Loss</button>'
+        + '<button class="btn ghost sm" type="button" onclick="settlePaperTrade(''+escapeHtml(t.id)+'','PUSH')">Push</button>'
+        + '</div>'
+      : '<span class="dim mono">'+escapeHtml(t.settlement_result||"SETTLED")+'</span>';
+    return '<tr>'
+      + '<td class="mono">'+escapeHtml(t.status)+'</td>'
+      + '<td class="mono">'+escapeHtml(t.venue)+'</td>'
+      + '<td class="mono" title="'+escapeHtml(t.market_title||"")+'">'+escapeHtml(t.market_ticker)+'</td>'
+      + '<td class="mono">'+escapeHtml(t.side)+'</td>'
+      + '<td class="mono">'+fmtUsd(t.stake_usd)+'</td>'
+      + '<td class="mono">'+Number(t.entry_price).toFixed(2)+'</td>'
+      + '<td class="mono">'+(t.fair_prob!=null?Number(t.fair_prob).toFixed(2):"—")+'</td>'
+      + '<td class="mono '+pnlCls+'">'+pnl+'</td>'
+      + '<td>'+actions+'</td>'
+      + '</tr>';
+  }).join("");
+}
+async function loadPaperLedger(){
+  try{
+    const data = await api("/api/paper/ledger");
+    if(data && data.ok){
+      paperLedgerState = { summary: data.summary, trades: data.trades || [] };
+      renderPaperLedger();
+    }
+  }catch(_){ renderPaperLedger(); }
+}
+window.settlePaperTrade = async function(id, settlement_result){
+  try{
+    const data = await api("/api/paper/settle", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ id, settlement_result })
+    });
+    if(!data.ok) throw new Error(data.error || "settle failed");
+    toast("Paper trade settled: " + settlement_result);
+    await loadPaperLedger();
+  }catch(e){ toast("Settle failed: " + e.message); }
+};
+document.getElementById("ptSubmitBtn")?.addEventListener("click", async ()=>{
+  const payload = {
+    venue: document.getElementById("ptVenue").value,
+    market_ticker: document.getElementById("ptTicker").value.trim(),
+    side: document.getElementById("ptSide").value,
+    stake_usd: parseFloat(document.getElementById("ptStake").value),
+    entry_price: parseFloat(document.getElementById("ptEntry").value),
+    fair_prob: document.getElementById("ptFair").value ? parseFloat(document.getElementById("ptFair").value) : null,
+    thesis: document.getElementById("ptThesis").value.trim(),
+    market_title: document.getElementById("ptTicker").value.trim()
+  };
+  try{
+    const data = await api("/api/paper/trade", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify(payload)
+    });
+    if(!data.ok) throw new Error(data.error || "rejected");
+    toast("Paper trade logged (75/25 verified).");
+    document.getElementById("ptTicker").value = "";
+    document.getElementById("ptThesis").value = "";
+    await loadPaperLedger();
+  }catch(e){ toast("Paper trade blocked: " + e.message); }
+});
+document.getElementById("ptRefreshBtn")?.addEventListener("click", loadPaperLedger);
+
 function boot(){
   renderVaultFromState();
   renderAll();
   const hash = location.hash.replace("#","");
-  if(["hub","poly","kalshi","fleet","vault"].includes(hash)) setActiveDesk(hash);
+  if(["hub","poly","kalshi","fleet","paper","vault"].includes(hash)) setActiveDesk(hash);
   pollCryptoPrices();
   loadKalshi15();
   loadPolymarket();

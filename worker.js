@@ -417,10 +417,17 @@ async function handlePolymarketMarkets(env, url) {
       tags: Array.isArray(ev.tags) ? ev.tags.map((t) => ({ slug: t.slug, label: t.label })) : [],
       markets: Array.isArray(ev.markets)
         ? ev.markets.slice(0, 1).map((m) => ({
-            conditionId: m.conditionId,
+            conditionId: m.conditionId || m.id,
             slug: m.slug,
             question: m.question,
             outcomePrices: m.outcomePrices,
+            marketSides: Array.isArray(m.marketSides)
+              ? m.marketSides.map((s) => ({
+                  identifier: s.identifier,
+                  description: s.description,
+                  price: s.price,
+                }))
+              : [],
             bestAsk: m.bestAsk,
             endDate: m.endDate,
           }))
@@ -1276,13 +1283,28 @@ async function handleHedgeMatches(env, url) {
       const markets = Array.isArray(ev.markets) ? ev.markets : [];
       for (const m of markets) {
         const title = `${evTitle} ${m.question || ""}`.trim();
-        const prices = Array.isArray(m.outcomePrices)
-          ? m.outcomePrices
-          : safeParseJson(m.outcomePrices, []);
-        const yesProb = prices.length >= 1 ? parseFloat(prices[0]) : NaN;
-        const noProb = prices.length >= 2 ? parseFloat(prices[1]) : (Number.isFinite(yesProb) ? 1 - yesProb : NaN);
-        const yesAsk = Number.isFinite(yesProb) && yesProb > 0 && yesProb < 1 ? Math.round(yesProb * 100) : null;
-        const noAsk = Number.isFinite(noProb) && noProb > 0 && noProb < 1 ? Math.round(noProb * 100) : null;
+        let yesAsk = null;
+        let noAsk = null;
+        const sides = Array.isArray(m.marketSides) ? m.marketSides : [];
+        if (sides.length >= 2) {
+          const yesSide = sides.find((s) => String(s?.description || s?.identifier || "").toLowerCase().includes("yes")) || sides[0];
+          const noSide = sides.find((s) => String(s?.description || s?.identifier || "").toLowerCase().includes("no")) || sides[1];
+          const yPrice = parseFloat(yesSide?.price);
+          const nPrice = parseFloat(noSide?.price);
+          if (Number.isFinite(yPrice) && yPrice > 0 && yPrice < 1) yesAsk = Math.round(yPrice * 100);
+          if (Number.isFinite(nPrice) && nPrice > 0 && nPrice < 1) noAsk = Math.round(nPrice * 100);
+          if (yesAsk != null && noAsk == null) noAsk = 100 - yesAsk;
+          if (noAsk != null && yesAsk == null) yesAsk = 100 - noAsk;
+        }
+        if (yesAsk == null && noAsk == null) {
+          const prices = Array.isArray(m.outcomePrices)
+            ? m.outcomePrices
+            : safeParseJson(m.outcomePrices, []);
+          const yesProb = prices.length >= 1 ? parseFloat(prices[0]) : NaN;
+          const noProb = prices.length >= 2 ? parseFloat(prices[1]) : (Number.isFinite(yesProb) ? 1 - yesProb : NaN);
+          yesAsk = Number.isFinite(yesProb) && yesProb > 0 && yesProb < 1 ? Math.round(yesProb * 100) : null;
+          noAsk = Number.isFinite(noProb) && noProb > 0 && noProb < 1 ? Math.round(noProb * 100) : null;
+        }
         if (yesAsk == null && noAsk == null) continue;
         const { marketType, line } = extractMarketTypeAndLine(title);
         polyNorm.push({

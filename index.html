@@ -553,7 +553,7 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
   </section>
   <!-- ============================= DESK: PAPER LEDGER ============================= -->
   <section class="desk" id="desk-paper">
-    <div class="deskhead"><h2>Simulated Paper Ledger (Zero Real Money)</h2><span class="count" id="paperStatusMeta">75/25 Reserve Lock</span></div>
+    <div class="deskhead"><h2>Simulated Paper Ledger (Zero Real Money)</h2><div class="paper-actions"><button class="btn ghost sm" type="button" id="ptExportJsonBtn">Export JSON</button><button class="btn ghost sm" type="button" id="ptExportCsvBtn">Export CSV</button><span class="count" id="paperStatusMeta">75/25 Reserve Lock</span></div></div>
     <div class="vaultgrid">
       <div class="balcard"><div class="label">Paper Equity</div><div class="value mono" id="paperEquity">$1,000.00</div></div>
       <div class="balcard shield"><div class="label">Locked 25% Reserve</div><div class="value mono" id="paperReserve">$250.00</div></div>
@@ -613,11 +613,11 @@ input[type=range]{ flex:1; accent-color:var(--cyan); }
         <table class="paper-table">
           <thead>
             <tr>
-              <th>Status</th><th>Venue</th><th>Ticker</th><th>Side</th><th>Stake</th><th>Entry</th><th>Fair</th><th>P&amp;L</th><th>Actions</th>
+              <th>Status</th><th>Venue</th><th>Ticker</th><th>Side</th><th>Stake</th><th>Entry</th><th>Fair</th><th>Edge</th><th>Thesis</th><th>P&amp;L</th><th>Actions</th>
             </tr>
           </thead>
           <tbody id="paperTradesBody">
-            <tr><td colspan="9" class="dim">No paper trades logged yet.</td></tr>
+            <tr><td colspan="11" class="dim">No paper trades logged yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -1653,7 +1653,8 @@ function renderHedgeCardHtml(p){
     + '</div>'
     + '<div class="hedge-note">'+escapeHtml(p.resolutionNote)+'</div>'
     + '<div class="cbtnrow" style="margin-top:2px;">'
-    +   '<button class="btn ghost" type="button" onclick="askCopilotAbout('+attrPayload({
+    +   '<button class="btn yes" type="button" onclick="stagePaperFromHedge(\''+escapeHtml(p.id)+\'\')">Paper Trade</button>'
+    + '<button class="btn ghost" type="button" onclick="askCopilotAbout('+attrPayload({
           venue:"Poly vs. Kalshi Hedge",
           title:p.title,
           matchType:p.matchTier,
@@ -2142,6 +2143,8 @@ function renderPaperLedger(){
   tbody.innerHTML = trades.slice().reverse().map(t => {
     const pnl = t.pnl_usd != null ? ((t.pnl_usd>=0?"+":"")+fmtUsd(t.pnl_usd)) : "—";
     const pnlCls = t.pnl_usd == null ? "dim" : (t.pnl_usd >= 0 ? "up" : "down");
+    const edgeStr = t.edge_bps != null ? ((t.edge_bps>=0?"+":"")+t.edge_bps+" bps") : "—";
+    const thesisStr = escapeHtml((t.thesis || "—").slice(0, 42));
     const actions = t.status === "OPEN"
       ? '<div class="paper-actions">'
         + '<button class="btn yes sm" type="button" onclick="settlePaperTrade(\''+escapeHtml(t.id)+'\',\'WIN\')">Win</button>'
@@ -2157,6 +2160,8 @@ function renderPaperLedger(){
       + '<td class="mono">'+fmtUsd(t.stake_usd)+'</td>'
       + '<td class="mono">'+Number(t.entry_price).toFixed(2)+'</td>'
       + '<td class="mono">'+(t.fair_prob!=null?Number(t.fair_prob).toFixed(2):"—")+'</td>'
+      + '<td class="mono">'+edgeStr+'</td>'
+      + '<td class="dim" title="'+escapeHtml(t.thesis||"")+'">'+thesisStr+'</td>'
       + '<td class="mono '+pnlCls+'">'+pnl+'</td>'
       + '<td>'+actions+'</td>'
       + '</tr>';
@@ -2208,6 +2213,49 @@ document.getElementById("ptSubmitBtn")?.addEventListener("click", async ()=>{
   }catch(e){ toast("Paper trade blocked: " + e.message); }
 });
 document.getElementById("ptRefreshBtn")?.addEventListener("click", loadPaperLedger);
+
+
+window.stagePaperFromHedge = function(pairId){
+  const list = DEMO_MODE ? SAMPLE_HEDGES : state.hedgeMatches;
+  const p = list.find(x => x.id === pairId);
+  if(!p){ toast("Hedge pair not found."); return; }
+  const venue = String(p.yesLeg?.venue || "kalshi").toLowerCase().includes("poly") ? "polymarket.us" : "kalshi";
+  const entry = Math.max(0.01, Math.min(0.99, (Number(p.yesLeg?.askCents) || 50) / 100));
+  const maxCap = paperLedgerState.summary?.max_single_trade || 37.5;
+  const stake = Math.min(25, Number(maxCap.toFixed(2)));
+  document.getElementById("ptVenue").value = venue;
+  document.getElementById("ptTicker").value = p.yesLeg?.id || p.id;
+  document.getElementById("ptSide").value = "YES";
+  document.getElementById("ptStake").value = stake;
+  document.getElementById("ptEntry").value = entry.toFixed(2);
+  document.getElementById("ptFair").value = "";
+  document.getElementById("ptThesis").value = "Hedge ("+p.matchTier+") vs "+(p.noLeg?.venue||"venue")+" @ "+(p.noLeg?.askCents||"—")+"c";
+  setActiveDesk("paper");
+  toast("Paper trade staged from Hedge Matcher — review & log.");
+};
+function downloadPaperExport(ext, mime, content){
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "cosmics-terminal-paper-ledger." + ext;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+document.getElementById("ptExportJsonBtn")?.addEventListener("click", ()=>{
+  downloadPaperExport("json", "application/json", JSON.stringify(paperLedgerState, null, 2));
+  toast("Paper ledger JSON exported.");
+});
+document.getElementById("ptExportCsvBtn")?.addEventListener("click", ()=>{
+  const rows = Array.isArray(paperLedgerState.trades) ? paperLedgerState.trades : [];
+  const cols = ["id","status","venue","market_ticker","side","stake_usd","entry_price","implied_prob","fair_prob","edge_bps","pnl_usd","settlement_result","opened_at","settled_at","thesis"];
+  const esc = v => '"' + String(v ?? "").replace(/"/g,'""') + '"';
+  const csv = [cols.join(",")].concat(rows.map(r => cols.map(c => esc(r[c])).join(","))).join("\n");
+  downloadPaperExport("csv", "text/csv;charset=utf-8", csv);
+  toast("Paper ledger CSV exported.");
+});
 
 function boot(){
   renderVaultFromState();

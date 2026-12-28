@@ -60,6 +60,16 @@ function safeParseJson(raw, fallback = null) {
   }
 }
 
+function unwrapEventsPayload(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (!raw || typeof raw !== "object") return [];
+  if (Array.isArray(raw.events)) return raw.events;
+  if (Array.isArray(raw.data)) return raw.data;
+  if (Array.isArray(raw.results)) return raw.results;
+  if (raw.data && Array.isArray(raw.data.events)) return raw.data.events;
+  return [];
+}
+
 /** SSRF guard: only allow HTTPS Discord webhook URLs. */
 function isValidDiscordWebhookUrl(raw) {
   if (!raw || typeof raw !== "string") return false;
@@ -395,8 +405,9 @@ async function handlePolymarketMarkets(env, url) {
     if (!upstreamResp.ok) {
       return json({ ok: false, error: `Upstream Polymarket Gamma error (${upstreamResp.status})` }, upstreamResp.status);
     }
-    const rawEvents = safeParseJson(await upstreamResp.text(), []);
-    const slimEvents = (Array.isArray(rawEvents) ? rawEvents : []).map((ev) => ({
+    const parsedBody = safeParseJson(await upstreamResp.text(), []);
+    const rawEvents = unwrapEventsPayload(parsedBody);
+    const slimEvents = rawEvents.map((ev) => ({
       id: ev.id,
       slug: ev.slug,
       title: ev.title,
@@ -1244,8 +1255,8 @@ async function handleHedgeMatches(env, url) {
   const polyNorm = [];
   const pEventMap = new Map();
   if (pRes.status === "fulfilled" && pRes.value.ok) {
-    const pEvents = safeParseJson(await pRes.value.text(), []);
-    for (const ev of Array.isArray(pEvents) ? pEvents : []) {
+    const pEvents = unwrapEventsPayload(safeParseJson(await pRes.value.text(), []));
+    for (const ev of pEvents) {
       const key = ev.id || ev.slug || ev.title;
       if (key && !pEventMap.has(key)) pEventMap.set(key, ev);
     }
@@ -1253,8 +1264,8 @@ async function handleHedgeMatches(env, url) {
     warnings.push("Polymarket markets feed unavailable — showing 0 live pairs.");
   }
   if (pEsportsRes.status === "fulfilled" && pEsportsRes.value.ok) {
-    const eEvents = safeParseJson(await pEsportsRes.value.text(), []);
-    for (const ev of Array.isArray(eEvents) ? eEvents : []) {
+    const eEvents = unwrapEventsPayload(safeParseJson(await pEsportsRes.value.text(), []));
+    for (const ev of eEvents) {
       const key = ev.id || ev.slug || ev.title;
       if (key && !pEventMap.has(key)) pEventMap.set(key, ev);
     }
